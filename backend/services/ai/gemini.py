@@ -125,25 +125,38 @@ async def analyze_with_gemini(
         api_key=os.environ.get("OPENROUTER_API_KEY", ""),
     )
 
-    response = await client.chat.completions.create(
-        model="google/gemini-2.0-flash-exp:free",
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ],
-        response_format={"type": "json_object"},
-        temperature=0.2,  # thấp để output ổn định, ít hallucinate
+    _fallback = AnalysisResult(
+        score=50,
+        risk_level="warning",
+        red_flags=[],
+        explanation="Không thể phân tích tự động, hãy kiểm tra thủ công",
+        recommendation="Cẩn thận, hãy kiểm tra thêm",
     )
 
-    data = json.loads(response.choices[0].message.content)
+    try:
+        response = await client.chat.completions.create(
+            model="google/gemini-2.0-flash-exp:free",
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.2,  # thấp để output ổn định, ít hallucinate
+        )
 
-    score = max(0, min(100, int(data.get("score", 50))))
+        try:
+            data = json.loads(response.choices[0].message.content)
+            score = max(0, min(100, int(data.get("score", 50))))
+            return AnalysisResult(
+                score=score,
+                risk_level=_parse_risk_level(score),
+                red_flags=data.get("red_flags", []),
+                explanation=data.get("explanation", ""),
+                recommendation=data.get("recommendation", "Cẩn thận, hãy kiểm tra thêm"),
+                shop_profile=shop_profile,
+            )
+        except (json.JSONDecodeError, KeyError, ValueError):
+            return _fallback
 
-    return AnalysisResult(
-        score=score,
-        risk_level=_parse_risk_level(score),
-        red_flags=data.get("red_flags", []),
-        explanation=data.get("explanation", ""),
-        recommendation=data.get("recommendation", "Cẩn thận, hãy kiểm tra thêm"),
-        shop_profile=shop_profile,
-    )
+    except Exception:
+        return _fallback
