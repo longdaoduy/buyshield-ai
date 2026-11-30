@@ -178,15 +178,35 @@ Không dùng markdown, không giải thích thêm."""
         data=json.dumps({
             "model": CHAT_MODEL,
             "messages": [{"role": "user", "content": prompt}],
-            "response_format": {"type": "json_object"},
             "temperature": 0.3,
         }),
         timeout=20,
     )
     response.raise_for_status()
     content = response.json()["choices"][0]["message"]["content"]
-    data = json.loads(content)
-    return data.get("explanation", ""), data.get("recommendation", "")
+    
+    # Try parse JSON from response (may have markdown wrapper)
+    try:
+        # Remove markdown code blocks if present
+        clean = content.strip()
+        if clean.startswith("```json"):
+            clean = clean[7:]
+        if clean.startswith("```"):
+            clean = clean[3:]
+        if clean.endswith("```"):
+            clean = clean[:-3]
+        data = json.loads(clean.strip())
+        return data.get("explanation", ""), data.get("recommendation", "")
+    except (json.JSONDecodeError, KeyError):
+        # Fallback: parse manually if JSON failed
+        lines = content.split("\n")
+        explanation = recommendation = ""
+        for line in lines:
+            if "giải thích" in line.lower() or len(line) > 50:
+                explanation = line.strip().strip('"-,.:')
+            if "khuyến" in line.lower() or "nên" in line.lower():
+                recommendation = line.strip().strip('"-,.:')
+        return explanation or "Không rõ", recommendation or "Hãy cẩn thận"
 
 
 # ── Main pipeline ────────────────────────────────────────────────────────────
@@ -241,8 +261,11 @@ def _answers_to_result(
             raw_input=raw_input,
             shop_profile=shop_profile,
         )
-    except Exception:
+    except Exception as e:
         # Fallback đơn giản nếu chat API lỗi
+        import traceback
+        print(f"[ERROR] Chat API failed: {e}")
+        traceback.print_exc()
         rec_map = {
             RiskLevel.SAFE: "Nên mua",
             RiskLevel.WARNING: "Cẩn thận, hãy kiểm tra thêm",
