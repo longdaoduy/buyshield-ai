@@ -131,7 +131,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [loadingMsg, setLoadingMsg] = useState(LOADING_MESSAGES[0]);
 
-  const handleSubmit = async (input: string) => {
+  const handleSubmit = async (input: string, images?: File[]) => {
     setIsLoading(true);
     setResult(null);
     setError(null);
@@ -144,7 +144,15 @@ export default function Home() {
     }, 2000);
 
     try {
-      const data = await analyze(input);
+      let data;
+      if (images && images.length > 0) {
+        // Analyze images
+        const { analyzeImage } = await import("@/lib/api");
+        data = await analyzeImage(images);
+      } else {
+        // Analyze text/link
+        data = await analyze(input);
+      }
       setResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Có lỗi xảy ra, vui lòng thử lại");
@@ -239,7 +247,6 @@ export default function Home() {
           <div className="rounded-2xl border border-[hsl(var(--border))] bg-white p-6 shadow-sm">
             <InputForm
               onSubmit={handleSubmit}
-              onImageResult={(data) => setResult(data)}
               isLoading={isLoading}
               onReset={result ? handleReset : undefined}
             />
