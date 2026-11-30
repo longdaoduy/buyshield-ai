@@ -54,7 +54,7 @@ export function InputForm({ onSubmit, isLoading }: InputFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       {/* Label */}
-      <label htmlFor="bs-input" className="block text-sm font-semibold font-['Lexend'] text-[rgb(var(--foreground))]">
+      <label htmlFor="bs-input" className="block text-sm font-semibold font-['Lexend'] text-[hsl(var(--foreground))]">
         Link sản phẩm hoặc đoạn chat
       </label>
 
@@ -65,7 +65,7 @@ export function InputForm({ onSubmit, isLoading }: InputFormProps) {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={"Dán vào đây:\n• Link sản phẩm Shopee, TikTok Shop, Facebook\n• Đoạn hội thoại với người bán"}
-          className="min-h-[120px] resize-none rounded-xl border-[rgb(var(--border))] bg-[rgb(var(--background))] pb-10 text-sm leading-relaxed focus-visible:border-[rgb(var(--secondary))] focus-visible:ring-[rgb(var(--secondary))]/30"
+          className="min-h-[120px] resize-none rounded-xl border-[hsl(var(--border))] bg-[hsl(var(--background))] pb-10 text-sm leading-relaxed focus-visible:border-[hsl(var(--secondary))] focus-visible:ring-[hsl(var(--secondary))]/30"
           disabled={isLoading}
           aria-describedby="bs-input-hint"
         />
@@ -82,14 +82,14 @@ export function InputForm({ onSubmit, isLoading }: InputFormProps) {
 
       {/* Quick examples */}
       <div id="bs-input-hint" className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-[rgb(var(--muted-foreground))]">Thử ví dụ:</span>
+        <span className="text-xs text-[hsl(var(--muted-foreground))]">Thử ví dụ:</span>
         {EXAMPLES.map((ex) => (
           <button
             key={ex.label}
             type="button"
             onClick={() => setValue(ex.input)}
             disabled={isLoading}
-            className="rounded-full border border-dashed border-[rgb(var(--border))] px-3 py-1 text-xs text-[rgb(var(--muted-foreground))] transition-colors hover:border-[rgb(var(--secondary))] hover:text-[rgb(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--ring))] disabled:pointer-events-none disabled:opacity-50"
+            className="rounded-full border border-dashed border-[hsl(var(--border))] px-3 py-1 text-xs text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--secondary))] hover:text-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:pointer-events-none disabled:opacity-50"
           >
             {ex.label}
           </button>
@@ -101,7 +101,7 @@ export function InputForm({ onSubmit, isLoading }: InputFormProps) {
         type="submit"
         disabled={!value.trim() || isLoading}
         size="lg"
-        className="w-full rounded-xl bg-[rgb(var(--primary))] font-['Lexend'] font-semibold tracking-tight hover:bg-[rgb(var(--secondary))] focus-visible:ring-[rgb(var(--ring))]"
+        className="w-full rounded-xl bg-[hsl(var(--primary))] font-['Lexend'] font-semibold tracking-tight hover:bg-[hsl(var(--secondary))] focus-visible:ring-[hsl(var(--ring))]"
       >
         {isLoading ? (
           <span className="flex items-center gap-2">

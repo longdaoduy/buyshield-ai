@@ -6,53 +6,66 @@
 
 @layer base {
   :root {
-    /* ── BuyShield AI Design Tokens ───────────────────────────────
-       System: Trust Navy + Clean White
-       Style:  Minimalism & Swiss
-       Fonts:  Lexend (heading) / Source Sans 3 (body)
+    /* ── BuyShield AI Design Tokens (HSL — shadcn/ui compatible) ──
+       Primary font: Lexend (heading) / Source Sans 3 (body)
+       Palette: Trust Navy + Clean White + Royal Blue accent
     ─────────────────────────────────────────────────────────────── */
 
-    --background:         248 250 252;   /* #F8FAFC — slate-50 */
-    --foreground:         2   6  23;     /* #020617 — slate-950 */
+    --background: 210 40% 98%;
+    /* #F8FAFC slate-50        */
+    --foreground: 222 84% 5%;
+    /* #020617 slate-950       */
 
-    --card:               255 255 255;   /* #FFFFFF */
-    --card-foreground:    15  23  42;    /* #0F172A */
+    --card: 0 0% 100%;
+    /* #FFFFFF                 */
+    --card-foreground: 222 47% 11%;
+    /* #0F172A slate-900       */
 
-    --popover:            255 255 255;
-    --popover-foreground: 15  23  42;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
 
-    --primary:            15  23  42;    /* #0F172A — trust navy */
-    --primary-foreground: 248 250 252;
+    --primary: 222 47% 11%;
+    /* #0F172A trust navy      */
+    --primary-foreground: 210 40% 98%;
+    /* #F8FAFC                 */
 
-    --secondary:          30  58 138;    /* #1E3A8A — royal blue */
-    --secondary-foreground: 255 255 255;
+    --secondary: 224 76% 36%;
+    /* #1E3A8A royal blue      */
+    --secondary-foreground: 0 0% 100%;
 
-    --muted:              232 236 241;   /* #E8ECF1 */
-    --muted-foreground:   71  85 105;    /* #475569 — slate-600 */
+    --muted: 214 32% 91%;
+    /* #E8ECF1                 */
+    --muted-foreground: 215 16% 47%;
+    /* #475569 slate-600       */
 
-    --accent:             239 246 255;   /* #EFF6FF — blue-50 */
-    --accent-foreground:  30  58 138;
+    --accent: 214 100% 97%;
+    /* #EFF6FF blue-50         */
+    --accent-foreground: 224 76% 36%;
+    /* #1E3A8A                 */
 
-    --destructive:        220  38  38;   /* #DC2626 */
-    --destructive-foreground: 255 255 255;
+    --destructive: 0 72% 51%;
+    /* #DC2626 red-600         */
+    --destructive-foreground: 0 0% 100%;
 
-    --border:             226 232 240;   /* #E2E8F0 — slate-200 */
-    --input:              226 232 240;
-    --ring:               30  58 138;    /* #1E3A8A */
-    --radius:             0.75rem;       /* 12px — rounded-xl */
+    --border: 214 32% 91%;
+    /* #E2E8F0 slate-200       */
+    --input: 214 32% 91%;
+    --ring: 224 76% 36%;
+    /* #1E3A8A                 */
+    --radius: 0.75rem;
 
-    /* Risk colors */
-    --risk-safe:          22 163  74;    /* #16A34A — green-600  */
-    --risk-safe-bg:       240 253 244;   /* #F0FDF4 — green-50   */
-    --risk-safe-border:   187 247 208;   /* #BBF7D0 — green-200  */
+    /* ── Risk semantic colors (used as rgb() in Tailwind arbitrary) */
+    --risk-safe: 142 72% 29%;
+    --risk-safe-bg: 138 76% 97%;
+    --risk-safe-border: 141 84% 85%;
 
-    --risk-warning:       202 138   4;   /* #CA8A04 — yellow-600 */
-    --risk-warning-bg:    254 252 232;   /* #FEFCE8 — yellow-50  */
-    --risk-warning-border:253 240 138;   /* #FDE08A — yellow-200 */
+    --risk-warning: 45 93% 47%;
+    --risk-warning-bg: 55 92% 95%;
+    --risk-warning-border: 48 96% 61%;
 
-    --risk-danger:        220  38  38;   /* #DC2626 — red-600    */
-    --risk-danger-bg:     254 242 242;   /* #FEF2F2 — red-50     */
-    --risk-danger-border: 254 202 202;   /* #FECACA — red-200    */
+    --risk-danger: 0 72% 51%;
+    --risk-danger-bg: 0 86% 97%;
+    --risk-danger-border: 0 93% 82%;
   }
 
   * {
@@ -60,8 +73,7 @@
   }
 
   body {
-    background-color: rgb(var(--background));
-    color: rgb(var(--foreground));
+    @apply bg-background text-foreground;
     font-family: 'Source Sans 3', system-ui, -apple-system, sans-serif;
     font-size: 1rem;
     line-height: 1.6;
@@ -69,7 +81,12 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: 'Lexend', system-ui, -apple-system, sans-serif;
     font-weight: 600;
     line-height: 1.25;
@@ -78,50 +95,88 @@
 }
 
 @layer utilities {
+
   /* ── Animate-in helpers ───────────────────────── */
   .animate-in {
     animation: bs-animate-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .fade-in       { --bs-enter-opacity: 0; }
-  .slide-in-from-bottom-4 { --bs-enter-y: 1rem; }
-  .slide-in-from-bottom-2 { --bs-enter-y: 0.5rem; }
+
+  .fade-in {
+    --bs-enter-opacity: 0;
+  }
+
+  .slide-in-from-bottom-4 {
+    --bs-enter-y: 1rem;
+  }
+
+  .slide-in-from-bottom-2 {
+    --bs-enter-y: 0.5rem;
+  }
 
   @keyframes bs-animate-in {
     from {
       opacity: var(--bs-enter-opacity, 1);
       transform: translateY(var(--bs-enter-y, 0));
     }
-    to { opacity: 1; transform: translateY(0); }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
-  /* ── Gauge SVG animation ──────────────────────── */
+  /* ── Gauge SVG ────────────────────────────────── */
   .gauge-arc {
     transition: stroke-dashoffset 1s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  /* Reduced motion — freeze all non-essential animation */
-  @media (prefers-reduced-motion: reduce) {
-    .animate-in, .gauge-arc {
-      animation: none !important;
-      transition: none !important;
-    }
-  }
-
   /* ── Stagger children ─────────────────────────── */
-  .stagger > * {
+  .stagger>* {
     opacity: 0;
     animation: bs-animate-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .stagger > *:nth-child(1) { animation-delay: 0.05s; }
-  .stagger > *:nth-child(2) { animation-delay: 0.10s; }
-  .stagger > *:nth-child(3) { animation-delay: 0.15s; }
-  .stagger > *:nth-child(4) { animation-delay: 0.20s; }
-  .stagger > *:nth-child(5) { animation-delay: 0.25s; }
-  .stagger > *:nth-child(6) { animation-delay: 0.30s; }
+
+  .stagger>*:nth-child(1) {
+    animation-delay: 0.05s;
+  }
+
+  .stagger>*:nth-child(2) {
+    animation-delay: 0.10s;
+  }
+
+  .stagger>*:nth-child(3) {
+    animation-delay: 0.15s;
+  }
+
+  .stagger>*:nth-child(4) {
+    animation-delay: 0.20s;
+  }
+
+  .stagger>*:nth-child(5) {
+    animation-delay: 0.25s;
+  }
+
+  .stagger>*:nth-child(6) {
+    animation-delay: 0.30s;
+  }
+
+  /* Reduced motion — freeze all non-essential animation */
   @media (prefers-reduced-motion: reduce) {
-    .stagger > * { animation: none !important; opacity: 1 !important; }
+
+    .animate-in,
+    .gauge-arc {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    .stagger>* {
+      animation: none !important;
+      opacity: 1 !important;
+    }
   }
 
   /* ── Text balance ─────────────────────────────── */
-  .text-balance { text-wrap: balance; }
+  .text-balance {
+    text-wrap: balance;
+  }
 }

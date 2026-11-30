@@ -72,7 +72,7 @@ function ScoreGauge({ score, arcColor, label }: { score: number; arcColor: strin
         <path
           d="M10,60 A52,52 0 0,1 110,60"
           fill="none"
-          stroke="rgb(var(--border))"
+          stroke="hsl(var(--border))"
           strokeWidth="10"
           strokeLinecap="round"
         />
@@ -96,12 +96,12 @@ function ScoreGauge({ score, arcColor, label }: { score: number; arcColor: strin
           fontSize="22"
           fontWeight="700"
           fontFamily="Lexend, sans-serif"
-          fill="rgb(var(--foreground))"
+          fill="hsl(var(--foreground))"
         >
           {score}
         </text>
       </svg>
-      <p className="text-[11px] text-[rgb(var(--muted-foreground))]">
+      <p className="text-[11px] text-[hsl(var(--muted-foreground))]">
         điểm uy tín · 100 = rất an toàn
       </p>
     </div>
@@ -117,12 +117,12 @@ function Section({ title, icon, children, className = "" }: {
   className?: string;
 }) {
   return (
-    <div className={`rounded-2xl border border-[rgb(var(--border))] bg-white p-5 shadow-sm ${className}`}>
+    <div className={`rounded-2xl border border-[hsl(var(--border))] bg-white p-5 shadow-sm ${className}`}>
       <div className="mb-3 flex items-center gap-2">
-        <span className="flex h-6 w-6 items-center justify-center text-[rgb(var(--muted-foreground))]">
+        <span className="flex h-6 w-6 items-center justify-center text-[hsl(var(--muted-foreground))]">
           {icon}
         </span>
-        <p className="text-sm font-semibold font-['Lexend'] text-[rgb(var(--foreground))]">{title}</p>
+        <p className="text-sm font-semibold font-['Lexend'] text-[hsl(var(--foreground))]">{title}</p>
       </div>
       {children}
     </div>
@@ -195,7 +195,7 @@ export function ResultCard({ data, onReanalyze, isReanalyzing = false }: ResultC
               </svg>
               {risk.label}
             </div>
-            <p className="text-sm leading-relaxed text-[rgb(var(--foreground))] font-medium">
+            <p className="text-sm leading-relaxed text-[hsl(var(--foreground))] font-medium">
               {result.recommendation}
             </p>
           </div>
@@ -204,7 +204,7 @@ export function ResultCard({ data, onReanalyze, isReanalyzing = false }: ResultC
 
       {/* ── AI Explanation ───────────────────────────────── */}
       <Section title="Phân tích chi tiết" icon={<IconInfo />}>
-        <p className="text-sm leading-relaxed text-[rgb(var(--muted-foreground))]">
+        <p className="text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
           {result.explanation}
         </p>
       </Section>
@@ -247,8 +247,8 @@ export function ResultCard({ data, onReanalyze, isReanalyzing = false }: ResultC
               .filter((d) => d.value !== undefined)
               .map(({ label, value }) => (
                 <div key={label}>
-                  <dt className="text-[11px] uppercase tracking-wide text-[rgb(var(--muted-foreground))]">{label}</dt>
-                  <dd className="mt-0.5 font-medium text-[rgb(var(--foreground))]">{value}</dd>
+                  <dt className="text-[11px] uppercase tracking-wide text-[hsl(var(--muted-foreground))]">{label}</dt>
+                  <dd className="mt-0.5 font-medium text-[hsl(var(--foreground))]">{value}</dd>
                 </div>
               ))}
           </dl>
