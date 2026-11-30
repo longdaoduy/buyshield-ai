@@ -232,6 +232,7 @@ export function InputForm({ onSubmit, onImageResult, isLoading, onReset }: Input
         ref={fileInputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif"
+        multiple
         className="hidden"
         onChange={handleImageChange}
         aria-label="Upload ảnh screenshot chat"
@@ -255,7 +256,9 @@ export function InputForm({ onSubmit, onImageResult, isLoading, onReset }: Input
               <circle cx="8.5" cy="8.5" r="1.5" />
               <path d="M21 15l-5-5L5 21" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            {imageName ? imageName : "Upload ảnh screenshot đoạn chat"}
+            {imageNames.length > 0
+              ? `${imageNames.length} ảnh đã chọn`
+              : "Upload ảnh screenshot đoạn chat (tối đa 5 ảnh)"}
           </>
         )}
       </button>
