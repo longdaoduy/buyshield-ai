@@ -45,6 +45,12 @@ export default function Home() {
     }
   };
 
+  const handleReset = () => {
+    setResult(null);
+    setError(null);
+    setLastInput("");
+  };
+
   const handleReanalyze = async (ctx: FacebookContext) => {
     if (!lastInput) return;
     setIsReanalyzing(true);
@@ -121,7 +127,11 @@ export default function Home() {
         {/* ── Input card ────────────────────────────────────── */}
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: "0.08s" }}>
           <div className="rounded-2xl border border-[hsl(var(--border))] bg-white p-6 shadow-sm">
-            <InputForm onSubmit={handleSubmit} isLoading={isLoading} />
+            <InputForm
+              onSubmit={handleSubmit}
+              isLoading={isLoading}
+              onReset={result ? handleReset : undefined}
+            />
           </div>
         </div>
 
