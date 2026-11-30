@@ -1,9 +1,9 @@
 """
 Shopee scraper — lấy thông tin shop từ Shopee internal API.
 
-Shopee expose các API không cần auth cho dữ liệu public:
-  - GET /api/v4/item/get?itemid=X&shopid=Y   → thông tin sản phẩm + shop cơ bản
-  - GET /api/v4/shop/get_shop_detail?shopid=Y → thông tin shop chi tiết
+Endpoints (không cần auth):
+  - GET /api/v4/shop/get_shop_detail?shopid=Y
+  - GET /api/v2/shop/get?shopid=Y  (fallback)
 """
 import re
 import httpx
@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from models.schemas import ShopProfile
 
 SHOPEE_API_BASE = "https://shopee.vn/api/v4"
+SHOPEE_API_V2 = "https://shopee.vn/api/v2"
 
 HEADERS = {
     "User-Agent": (
@@ -20,26 +21,44 @@ HEADERS = {
     ),
     "Referer": "https://shopee.vn/",
     "Accept": "application/json",
+    "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
+    "X-Requested-With": "XMLHttpRequest",
 }
 
 # Shopee URL patterns:
 # https://shopee.vn/product-name-i.{shopid}.{itemid}
 # https://shopee.vn/shop/{shopid}
+# https://shopee.vn/{username}
 ITEM_URL_PATTERN = re.compile(r"i\.(\d+)\.(\d+)")
-SHOP_URL_PATTERN = re.compile(r"shopee\.vn/shop/(\d+)")
+SHOP_ID_PATTERN = re.compile(r"shopee\.vn/shop/(\d+)")
+SHOP_USERNAME_PATTERN = re.compile(r"shopee\.vn/([^/?#]+)")
 
 
 async def scrape_shopee(url: str) -> ShopProfile:
     """Scrape thông tin shop từ link Shopee sản phẩm hoặc shop"""
-    shop_id, item_id = _parse_ids(url)
+    shop_id, _ = _parse_ids(url)
 
     if not shop_id:
         return ShopProfile(platform="shopee", shop_url=url, scrape_failed=True)
 
     try:
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
-            shop_data = await _fetch_shop_detail(client, shop_id)
-            return _normalize(shop_data, url)
+        async with httpx.AsyncClient(
+            timeout=12.0,
+            follow_redirects=True,
+            headers=HEADERS,
+        ) as client:
+            # Try v4 API first
+            data = await _fetch_v4(client, shop_id)
+            if not data:
+                # Fallback to v2
+                data = await _fetch_v2(client, shop_id)
+            if not data:
+                return ShopProfile(
+                    platform="shopee",
+                    shop_url=url,
+                    scrape_failed=True,
+                )
+            return _normalize(data, url, shop_id)
     except Exception:
         return ShopProfile(platform="shopee", shop_url=url, scrape_failed=True)
 
@@ -50,35 +69,50 @@ def _parse_ids(url: str) -> tuple[str | None, str | None]:
     if item_match:
         return item_match.group(1), item_match.group(2)
 
-    shop_match = SHOP_URL_PATTERN.search(url)
+    shop_match = SHOP_ID_PATTERN.search(url)
     if shop_match:
         return shop_match.group(1), None
 
     return None, None
 
 
-async def _fetch_shop_detail(client: httpx.AsyncClient, shop_id: str) -> dict:
-    """Gọi Shopee API lấy thông tin shop"""
-    response = await client.get(
-        f"{SHOPEE_API_BASE}/shop/get_shop_detail",
-        params={"shopid": shop_id},
-        headers=HEADERS,
-    )
-    response.raise_for_status()
-    data = response.json()
-    return data.get("data", {})
+async def _fetch_v4(client: httpx.AsyncClient, shop_id: str) -> dict | None:
+    """Gọi Shopee API v4"""
+    try:
+        response = await client.get(
+            f"{SHOPEE_API_BASE}/shop/get_shop_detail",
+            params={"shopid": shop_id},
+        )
+        if response.status_code == 200:
+            return response.json().get("data") or {}
+    except Exception:
+        pass
+    return None
 
 
-def _normalize(data: dict, url: str) -> ShopProfile:
+async def _fetch_v2(client: httpx.AsyncClient, shop_id: str) -> dict | None:
+    """Fallback: Shopee API v2"""
+    try:
+        response = await client.get(
+            f"{SHOPEE_API_V2}/shop/get",
+            params={"shopid": shop_id},
+        )
+        if response.status_code == 200:
+            data = response.json()
+            return data.get("data") or data
+    except Exception:
+        pass
+    return None
+
+
+def _normalize(data: dict, url: str, shop_id: str) -> ShopProfile:
     """Chuyển Shopee API response sang ShopProfile chuẩn"""
-    # Tính tuổi shop từ ctime (Unix timestamp)
     created_days_ago = None
     ctime = data.get("ctime")
     if ctime:
         created_at = datetime.fromtimestamp(ctime, tz=timezone.utc)
         created_days_ago = (datetime.now(tz=timezone.utc) - created_at).days
 
-    # Response time: Shopee trả về đơn vị giây
     response_time_seconds = data.get("response_time")
     response_time_minutes = (
         int(response_time_seconds / 60) if response_time_seconds else None
