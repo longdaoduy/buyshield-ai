@@ -2,8 +2,7 @@
 AI analysis engine — phân tích lừa đảo cọc hàng.
 
 Pipeline:
-  1. pplx-decider-v1.3:free (Decisions API) → structured risk signals
-  2. google/gemini-2.0-flash-exp:free (Chat API) → explanation + recommendation viết tự nhiên bằng AI
+  1. pplx-decider-v1.3:free (Decisions API) → structured risk signals + AI-generated explanation/recommendation
 """
 import os
 import json
@@ -11,9 +10,7 @@ import requests
 from models.schemas import AnalysisResult, InputType, RiskLevel, ShopProfile
 
 OPENROUTER_DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
-OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
 DECISIONS_MODEL = "perplexity/pplx-decider-v1.3:free"
-CHAT_MODEL = "google/gemini-2.0-flash-exp:free"
 
 HEADERS = {
     "Content-Type": "application/json",
@@ -78,6 +75,20 @@ SCAM_QUESTIONS = {
         ),
         "criteria": ["Completely untrustworthy (scam)", "Somewhat suspicious", "Trustworthy"],
     },
+    "explanation": {
+        "type": "freestyle",
+        "instructions": (
+            "Write 2-3 natural, friendly Vietnamese sentences explaining the transaction status. "
+            "Focus on key risks detected. Use conversational tone, not formal report style."
+        ),
+    },
+    "recommendation": {
+        "type": "freestyle",
+        "instructions": (
+            "Write ONE short Vietnamese sentence recommending what the buyer should do. "
+            "Be direct and actionable."
+        ),
+    },
 }
 
 
@@ -129,86 +140,6 @@ def _call_decisions_api(state: list) -> dict:
     return response.json().get("answers", {})
 
 
-# ── Chat API — AI viết explanation ──────────────────────────────────────────
-
-def _call_chat_for_explanation(
-    risk_level: str,
-    score: int,
-    red_flags: list[str],
-    raw_input: str,
-    shop_profile: ShopProfile | None,
-) -> tuple[str, str]:
-    """
-    Gọi Gemini Flash để AI tự viết explanation và recommendation bằng tiếng Việt.
-    Trả về (explanation, recommendation).
-    """
-    api_key = os.environ.get("OPENROUTER_API_KEY", "")
-
-    # Tóm tắt context cho AI
-    context_lines = [f"Mức độ rủi ro: {risk_level} (điểm {score}/100)"]
-    if red_flags:
-        context_lines.append("Dấu hiệu nguy hiểm phát hiện được:")
-        for flag in red_flags:
-            context_lines.append(f"  - {flag}")
-    else:
-        context_lines.append("Không phát hiện dấu hiệu nguy hiểm rõ ràng.")
-
-    if shop_profile and not shop_profile.scrape_failed:
-        context_lines.append(f"Nền tảng: {shop_profile.platform}")
-        if shop_profile.created_days_ago is not None:
-            context_lines.append(f"Tuổi shop: {shop_profile.created_days_ago} ngày")
-        if shop_profile.total_sold is not None:
-            context_lines.append(f"Đơn đã bán: {shop_profile.total_sold}")
-
-    context_lines.append(f"\nNội dung người dùng gửi (tóm tắt):\n{raw_input[:500]}")
-
-    prompt = f"""Bạn là chuyên gia chống lừa đảo thương mại điện tử tại Việt Nam.
-Dựa trên kết quả phân tích sau, hãy viết:
-1. "explanation": giải thích 2-3 câu tự nhiên, thân thiện, dễ hiểu bằng tiếng Việt về tình trạng của giao dịch này
-2. "recommendation": một câu ngắn gọn khuyến nghị hành động cho người dùng
-
-{chr(10).join(context_lines)}
-
-Trả về JSON với 2 key: "explanation" và "recommendation".
-Không dùng markdown, không giải thích thêm."""
-
-    response = requests.post(
-        url=OPENROUTER_CHAT_URL,
-        headers={"Authorization": f"Bearer {api_key}", **HEADERS},
-        data=json.dumps({
-            "model": CHAT_MODEL,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.3,
-        }),
-        timeout=20,
-    )
-    response.raise_for_status()
-    content = response.json()["choices"][0]["message"]["content"]
-    
-    # Try parse JSON from response (may have markdown wrapper)
-    try:
-        # Remove markdown code blocks if present
-        clean = content.strip()
-        if clean.startswith("```json"):
-            clean = clean[7:]
-        if clean.startswith("```"):
-            clean = clean[3:]
-        if clean.endswith("```"):
-            clean = clean[:-3]
-        data = json.loads(clean.strip())
-        return data.get("explanation", ""), data.get("recommendation", "")
-    except (json.JSONDecodeError, KeyError):
-        # Fallback: parse manually if JSON failed
-        lines = content.split("\n")
-        explanation = recommendation = ""
-        for line in lines:
-            if "giải thích" in line.lower() or len(line) > 50:
-                explanation = line.strip().strip('"-,.:')
-            if "khuyến" in line.lower() or "nên" in line.lower():
-                recommendation = line.strip().strip('"-,.:')
-        return explanation or "Không rõ", recommendation or "Hãy cẩn thận"
-
-
 # ── Main pipeline ────────────────────────────────────────────────────────────
 
 def _answers_to_result(
@@ -252,26 +183,25 @@ def _answers_to_result(
         if not shop_profile.is_verified and (shop_profile.rating_count or 0) < 10:
             red_flags.append("Shop chưa xác thực và ít lượt đánh giá")
 
-    # Gọi AI viết explanation + recommendation
-    try:
-        explanation, recommendation = _call_chat_for_explanation(
-            risk_level=risk_level.value,
-            score=score,
-            red_flags=red_flags,
-            raw_input=raw_input,
-            shop_profile=shop_profile,
-        )
-    except Exception as e:
-        # Fallback đơn giản nếu chat API lỗi
-        import traceback
-        print(f"[ERROR] Chat API failed: {e}")
-        traceback.print_exc()
+    # AI-generated explanation + recommendation từ Decisions API
+    explanation = answers.get("explanation", {}).get("freestyle", "").strip()
+    recommendation = answers.get("recommendation", {}).get("freestyle", "").strip()
+    
+    # Fallback nếu AI không trả lời
+    if not explanation:
+        rec_map = {
+            RiskLevel.SAFE: "Giao dịch này có vẻ an toàn.",
+            RiskLevel.WARNING: "Có một số dấu hiệu đáng ngờ.",
+            RiskLevel.DANGER: "Giao dịch này có nhiều dấu hiệu lừa đảo.",
+        }
+        explanation = rec_map[risk_level]
+    
+    if not recommendation:
         rec_map = {
             RiskLevel.SAFE: "Nên mua",
             RiskLevel.WARNING: "Cẩn thận, hãy kiểm tra thêm",
             RiskLevel.DANGER: "Không nên cọc tiền",
-        }   
-        explanation = "Không thể tạo giải thích chi tiết. Xem các dấu hiệu ở trên."
+        }
         recommendation = rec_map[risk_level]
 
     return AnalysisResult(
@@ -300,8 +230,7 @@ async def analyze_with_gemini(
 ) -> AnalysisResult:
     """
     Pipeline:
-      1. Decisions API → structured risk signals
-      2. Chat API → AI viết explanation + recommendation
+      1. Decisions API (pplx-decider) → structured risk signals + AI-generated explanation + recommendation
     """
     try:
         state = (
