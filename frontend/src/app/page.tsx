@@ -13,6 +13,116 @@ const LOADING_MESSAGES = [
   "Sắp xong rồi...",
 ];
 
+// ── How it works ─────────────────────────────────────────────────────────────
+
+const STEPS = [
+  {
+    num: "1",
+    title: "Dán link hoặc đoạn chat",
+    desc: "Link Shopee, TikTok Shop, Facebook hoặc hội thoại với người bán.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
+        <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  {
+    num: "2",
+    title: "AI phân tích tức thì",
+    desc: "Scrape dữ liệu shop + phân tích hành vi người bán bằng AI.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" /><path d="M12 2v2m0 16v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M2 12h2m16 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    num: "3",
+    title: "Nhận kết quả & hành động",
+    desc: "Điểm uy tín 0–100, dấu hiệu nguy hiểm và khuyến nghị rõ ràng.",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
+        <path d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11 4.5-.85 8-5.75 8-11V6L12 2z" strokeLinejoin="round" />
+        <path d="M9 12l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+];
+
+const STATS = [
+  { value: "0–100", label: "Thang điểm uy tín" },
+  { value: "3", label: "Nền tảng hỗ trợ" },
+  { value: "< 10s", label: "Thời gian phân tích" },
+];
+
+function HowItWorks() {
+  return (
+    <div className="mt-10 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: "0.15s" }}>
+      {/* Stats strip */}
+      <div className="grid grid-cols-3 divide-x divide-[hsl(var(--border))] rounded-2xl border border-[hsl(var(--border))] bg-white shadow-sm">
+        {STATS.map((s) => (
+          <div key={s.label} className="flex flex-col items-center gap-0.5 py-4 px-2 text-center">
+            <span className="font-['Lexend'] text-lg font-bold text-[hsl(var(--secondary))] tabular-nums sm:text-xl">
+              {s.value}
+            </span>
+            <span className="text-[11px] leading-tight text-[hsl(var(--muted-foreground))]">
+              {s.label}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      {/* Steps */}
+      <div>
+        <p className="mb-4 text-center text-xs font-semibold uppercase tracking-widest text-[hsl(var(--muted-foreground))]">
+          Cách hoạt động
+        </p>
+        <ol className="space-y-3" role="list">
+          {STEPS.map((step, i) => (
+            <li
+              key={step.num}
+              className="flex items-start gap-4 rounded-2xl border border-[hsl(var(--border))] bg-white p-4 shadow-sm"
+              style={{ animationDelay: `${0.2 + i * 0.08}s` }}
+            >
+              {/* Step number circle */}
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[hsl(var(--accent))] text-[hsl(var(--secondary))]">
+                {step.icon}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold font-['Lexend'] text-[hsl(var(--foreground))]">
+                  {step.title}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">
+                  {step.desc}
+                </p>
+              </div>
+              {/* Step num badge */}
+              <span className="ml-auto shrink-0 text-xs font-bold tabular-nums text-[hsl(var(--muted-foreground))]/40 font-['Lexend']">
+                0{step.num}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      {/* Warning note */}
+      <div className="flex items-start gap-3 rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-xs text-yellow-800">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mt-0.5 h-4 w-4 shrink-0 text-yellow-600" aria-hidden="true">
+          <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" strokeLinejoin="round" />
+          <path d="M12 9v4m0 4h.01" strokeLinecap="round" />
+        </svg>
+        <span>
+          <strong>Lưu ý:</strong> BuyShield AI hỗ trợ ra quyết định, không thay thế phán xét cá nhân.
+          Luôn ưu tiên giao dịch qua nền tảng có bảo vệ người mua.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ── Page ─────────────────────────────────────────────────────────────────────
+
 export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [isReanalyzing, setIsReanalyzing] = useState(false);
@@ -183,6 +293,9 @@ export default function Home() {
             />
           </div>
         )}
+
+        {/* ── How it works — chỉ hiện khi chưa có kết quả ── */}
+        {!result && !isLoading && !error && <HowItWorks />}
       </div>
 
       {/* ── Footer ────────────────────────────────────────── */}

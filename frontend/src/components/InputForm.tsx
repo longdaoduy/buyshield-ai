@@ -25,7 +25,8 @@ Người bán: Dạ 2 triệu thôi anh, rẻ hơn thị trường nhiều. Như
   },
   {
     label: "Link Shopee",
-    input: "https://shopee.vn/Ph%C3%B3ng-to-t%E1%BB%B1-do-i.1234567.9876543",
+    // Áo thun nam Uniqlo — shop chính hãng, nhiều đánh giá, dễ scrape
+    input: "https://shopee.vn/-%C3%81o-thun-nam-ng%E1%BA%AFn-tay-UNIQLO-i.272118287.17760178117",
   },
   {
     label: "Chat bình thường",
