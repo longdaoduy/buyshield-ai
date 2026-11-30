@@ -55,7 +55,8 @@ async def test_obvious_scam_chat(mock_decisions_api):
     assert result.score < 40, f"Expected score < 40 for scam chat, got {result.score}"
     assert result.risk_level == RiskLevel.DANGER
     assert len(result.red_flags) > 0
-    assert result.recommendation == "Không nên cọc tiền"
+    assert result.explanation  # Có explanation
+    assert result.recommendation == "Không nên cọc tiền! Rất có thể đây là lừa đảo"
 
 
 # --- Test 2: Chat bình thường ---
@@ -77,7 +78,9 @@ async def test_normal_chat(mock_decisions_api):
 
     assert result.score > 70, f"Expected score > 70 for normal chat, got {result.score}"
     assert result.risk_level == RiskLevel.SAFE
-    assert result.recommendation == "Nên mua"
+    assert result.explanation  # Có explanation
+    assert "an toàn" in result.explanation.lower()
+    assert result.recommendation  # Có recommendation
 
 
 # --- Test 3: Shop mới tạo, 0 đơn ---

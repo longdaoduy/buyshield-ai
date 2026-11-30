@@ -2,7 +2,8 @@
 AI analysis engine — phân tích lừa đảo cọc hàng.
 
 Pipeline:
-  1. pplx-decider-v1.3:free (Decisions API) → structured risk signals + AI-generated explanation/recommendation
+  1. pplx-decider (Decisions API) → AI phân tích risk signals (deposit, urgency, trust score...)
+  2. Template engine → tạo explanation tự nhiên từ risk signals
 """
 import os
 import json
@@ -75,20 +76,6 @@ SCAM_QUESTIONS = {
         ),
         "criteria": ["Completely untrustworthy (scam)", "Somewhat suspicious", "Trustworthy"],
     },
-    "explanation": {
-        "type": "freestyle",
-        "instructions": (
-            "Write 2-3 natural, friendly Vietnamese sentences explaining the transaction status. "
-            "Focus on key risks detected. Use conversational tone, not formal report style."
-        ),
-    },
-    "recommendation": {
-        "type": "freestyle",
-        "instructions": (
-            "Write ONE short Vietnamese sentence recommending what the buyer should do. "
-            "Be direct and actionable."
-        ),
-    },
 }
 
 
@@ -142,6 +129,37 @@ def _call_decisions_api(state: list) -> dict:
 
 # ── Main pipeline ────────────────────────────────────────────────────────────
 
+def _build_explanation(risk_level: RiskLevel, red_flags: list[str], shop_profile: ShopProfile | None) -> str:
+    """Tạo explanation tự nhiên dựa trên risk signals từ AI"""
+    if risk_level == RiskLevel.DANGER:
+        if any("cọc" in flag.lower() or "chuyển khoản" in flag.lower() for flag in red_flags):
+            base = "Đây là dấu hiệu lừa đảo rõ ràng! Người bán yêu cầu bạn chuyển tiền trước khi nhận hàng."
+        else:
+            base = "Giao dịch này có nhiều dấu hiệu đáng ngờ."
+    elif risk_level == RiskLevel.WARNING:
+        if shop_profile and not shop_profile.scrape_failed:
+            base = "Shop này có một số điểm cần lưu ý."
+        else:
+            base = "Có vài dấu hiệu cần cẩn thận trong cuộc trò chuyện này."
+    else:  # SAFE
+        return "Giao dịch này có vẻ an toàn. Không phát hiện dấu hiệu lừa đảo rõ ràng."
+    
+    # Thêm 1-2 red flags cụ thể vào explanation
+    if red_flags:
+        top_flags = red_flags[:2]
+        return f"{base} {' '.join(top_flags)}."
+    return base
+
+
+def _build_recommendation(risk_level: RiskLevel) -> str:
+    """Recommendation ngắn gọn, actionable"""
+    return {
+        RiskLevel.SAFE: "Bạn có thể mua hàng, nhớ đặt qua nền tảng để được bảo vệ",
+        RiskLevel.WARNING: "Hãy cẩn thận và kiểm tra kỹ trước khi quyết định",
+        RiskLevel.DANGER: "Không nên cọc tiền! Rất có thể đây là lừa đảo",
+    }[risk_level]
+
+
 def _answers_to_result(
     answers: dict,
     shop_profile: ShopProfile | None,
@@ -183,26 +201,9 @@ def _answers_to_result(
         if not shop_profile.is_verified and (shop_profile.rating_count or 0) < 10:
             red_flags.append("Shop chưa xác thực và ít lượt đánh giá")
 
-    # AI-generated explanation + recommendation từ Decisions API
-    explanation = answers.get("explanation", {}).get("freestyle", "").strip()
-    recommendation = answers.get("recommendation", {}).get("freestyle", "").strip()
-    
-    # Fallback nếu AI không trả lời
-    if not explanation:
-        rec_map = {
-            RiskLevel.SAFE: "Giao dịch này có vẻ an toàn.",
-            RiskLevel.WARNING: "Có một số dấu hiệu đáng ngờ.",
-            RiskLevel.DANGER: "Giao dịch này có nhiều dấu hiệu lừa đảo.",
-        }
-        explanation = rec_map[risk_level]
-    
-    if not recommendation:
-        rec_map = {
-            RiskLevel.SAFE: "Nên mua",
-            RiskLevel.WARNING: "Cẩn thận, hãy kiểm tra thêm",
-            RiskLevel.DANGER: "Không nên cọc tiền",
-        }
-        recommendation = rec_map[risk_level]
+    # Build natural explanation và recommendation từ AI risk signals
+    explanation = _build_explanation(risk_level, red_flags, shop_profile)
+    recommendation = _build_recommendation(risk_level)
 
     return AnalysisResult(
         score=score,
@@ -230,7 +231,8 @@ async def analyze_with_gemini(
 ) -> AnalysisResult:
     """
     Pipeline:
-      1. Decisions API (pplx-decider) → structured risk signals + AI-generated explanation + recommendation
+      1. Decisions API (pplx-decider) → AI structured risk analysis
+      2. Template → natural Vietnamese explanation from AI signals
     """
     try:
         state = (
