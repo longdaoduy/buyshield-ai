@@ -1,22 +1,18 @@
 """
-Gemini AI analysis engine — phân tích lừa đảo cọc hàng.
+AI analysis engine — phân tích lừa đảo cọc hàng.
 
-Dùng Google Gemini 1.5 Flash (free tier: 1500 req/ngày).
+Dùng OpenRouter API với model google/gemini-2.0-flash-exp:free.
 Output JSON schema cố định để parse ổn định.
 
 TODO (Người 3 — Task 4):
-  1. Lấy API key tại https://aistudio.google.com/apikey
+  1. Lấy API key tại https://openrouter.ai/keys
   2. Tinh chỉnh SYSTEM_PROMPT và các prompt template
   3. Test với 5 test case: shop uy tín, shop mới, chat lừa đảo, chat bình thường, chat mơ hồ
 """
 import json
 import os
-import google.generativeai as genai
+from openai import AsyncOpenAI
 from models.schemas import AnalysisResult, InputType, RiskLevel, ShopProfile
-
-# Khởi tạo Gemini client
-genai.configure(api_key=os.environ["GEMINI_API_KEY"])
-model = genai.GenerativeModel("gemini-1.5-flash")
 
 SYSTEM_PROMPT = """Bạn là chuyên gia chống lừa đảo thương mại điện tử tại Việt Nam.
 Nhiệm vụ của bạn là phân tích thông tin shop hoặc đoạn hội thoại với người bán 
@@ -101,24 +97,29 @@ async def analyze_with_gemini(
     raw_input: str,
     shop_profile: ShopProfile | None,
 ) -> AnalysisResult:
-    """Gọi Gemini Flash để phân tích và trả về AnalysisResult"""
+    """Gọi OpenRouter API để phân tích và trả về AnalysisResult"""
     # Build prompt tùy loại input
     if shop_profile is not None:
-        user_prompt = _build_shop_prompt(shop_profile, raw_input)
+        prompt = _build_shop_prompt(shop_profile, raw_input)
     else:
-        user_prompt = _build_chat_prompt(raw_input)
+        prompt = _build_chat_prompt(raw_input)
 
-    full_prompt = f"{SYSTEM_PROMPT}\n\n{user_prompt}"
-
-    response = model.generate_content(
-        full_prompt,
-        generation_config=genai.types.GenerationConfig(
-            response_mime_type="application/json",
-            temperature=0.2,  # thấp để output ổn định, ít hallucinate
-        ),
+    client = AsyncOpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=os.environ.get("OPENROUTER_API_KEY", ""),
     )
 
-    data = json.loads(response.text)
+    response = await client.chat.completions.create(
+        model="google/gemini-2.0-flash-exp:free",
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": prompt},
+        ],
+        response_format={"type": "json_object"},
+        temperature=0.2,  # thấp để output ổn định, ít hallucinate
+    )
+
+    data = json.loads(response.choices[0].message.content)
 
     score = max(0, min(100, int(data.get("score", 50))))
 
