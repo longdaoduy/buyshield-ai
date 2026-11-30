@@ -4,275 +4,252 @@
  * FacebookFallbackForm
  *
  * Hiển thị khi backend không scrape được shop Facebook (scrape_failed=true).
- * User tự điền thêm thông tin → submit lại cùng original input để AI phân tích
- * chính xác hơn.
+ * User tự điền thêm thông tin → submit lại với các field đúng của backend:
+ *   shop_age_days, shop_rating, shop_reviews, extra_context (shop_name + follower_count)
  */
 
 import { useState, useId } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { FacebookContext } from "@/lib/api";
 
 interface FacebookFallbackFormProps {
-  /** Gọi khi user submit form với context bổ sung */
   onSubmit: (ctx: FacebookContext) => void;
   isLoading: boolean;
 }
 
-/** Validate số nguyên dương hoặc rỗng */
 function parsePositiveInt(val: string): number | undefined {
   const n = parseInt(val.replace(/[^0-9]/g, ""), 10);
   return isNaN(n) || n < 0 ? undefined : n;
 }
 
-export function FacebookFallbackForm({
-  onSubmit,
-  isLoading,
-}: FacebookFallbackFormProps) {
+function parsePositiveFloat(val: string): number | undefined {
+  const n = parseFloat(val.replace(/[^0-9.]/g, ""));
+  if (isNaN(n) || n < 0) return undefined;
+  return Math.round(n * 10) / 10; // 1 decimal
+}
+
+export function FacebookFallbackForm({ onSubmit, isLoading }: FacebookFallbackFormProps) {
   const uid = useId();
 
   const [shopName, setShopName] = useState("");
   const [followers, setFollowers] = useState("");
   const [daysOld, setDaysOld] = useState("");
-  const [hasReviews, setHasReviews] = useState<"yes" | "no" | "">("");
-
-  // Lỗi inline
+  const [rating, setRating] = useState("");
+  const [reviewCount, setReviewCount] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const validate = (): boolean => {
-    const newErrors: Record<string, string> = {};
-    if (!shopName.trim()) {
-      newErrors.shopName = "Vui lòng nhập tên shop hoặc fanpage.";
+    const e: Record<string, string> = {};
+    if (!shopName.trim())
+      e.shopName = "Vui lòng nhập tên shop hoặc fanpage.";
+    if (daysOld !== "" && parsePositiveInt(daysOld) === undefined)
+      e.daysOld = "Phải là số nguyên dương.";
+    if (rating !== "") {
+      const r = parsePositiveFloat(rating);
+      if (r === undefined || r > 5)
+        e.rating = "Rating từ 0 đến 5.";
     }
-    if (followers !== "" && parsePositiveInt(followers) === undefined) {
-      newErrors.followers = "Số lượt theo dõi phải là số nguyên dương.";
-    }
-    if (daysOld !== "" && parsePositiveInt(daysOld) === undefined) {
-      newErrors.daysOld = "Số ngày phải là số nguyên dương.";
-    }
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    if (reviewCount !== "" && parsePositiveInt(reviewCount) === undefined)
+      e.reviewCount = "Phải là số nguyên dương.";
+    if (followers !== "" && parsePositiveInt(followers) === undefined)
+      e.followers = "Phải là số nguyên dương.";
+    setErrors(e);
+    return Object.keys(e).length === 0;
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate() || isLoading) return;
-
     onSubmit({
       shop_name: shopName.trim(),
       follower_count: parsePositiveInt(followers),
-      created_days_ago: parsePositiveInt(daysOld),
-      has_reviews: hasReviews === "yes" ? true : hasReviews === "no" ? false : undefined,
+      shop_age_days: parsePositiveInt(daysOld),
+      shop_rating: parsePositiveFloat(rating),
+      shop_reviews: parsePositiveInt(reviewCount),
     });
   };
 
-  const inputBase =
-    "w-full rounded-lg border border-input bg-transparent px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
-  const errorInput = "border-destructive focus-visible:ring-destructive/30";
-  const labelBase = "block text-sm font-medium text-foreground mb-1";
-  const errorMsg = "mt-1 text-xs text-destructive";
+  const inputCls = (err?: string) =>
+    [
+      "w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none transition-colors",
+      "placeholder:text-[hsl(var(--muted-foreground))]",
+      "focus-visible:border-[hsl(var(--secondary))] focus-visible:ring-2 focus-visible:ring-[hsl(var(--secondary))]/30",
+      "disabled:cursor-not-allowed disabled:opacity-50",
+      err
+        ? "border-[hsl(var(--destructive))] focus-visible:ring-[hsl(var(--destructive))]/20"
+        : "border-[hsl(var(--border))]",
+    ].join(" ");
+
+  const labelCls = "block text-sm font-medium text-[hsl(var(--foreground))] mb-1";
+  const errCls = "mt-1 text-xs text-[hsl(var(--destructive))]";
+  const hintCls = "ml-1 font-normal text-[hsl(var(--muted-foreground))]";
 
   return (
-    <Card className="border-2 border-blue-200 bg-blue-50/50 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm flex items-center gap-2 text-blue-800">
-          {/* Facebook icon — SVG để không dùng emoji như icon hệ thống */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="h-4 w-4 text-blue-600 shrink-0"
-          >
+    <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/60 p-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Header */}
+      <div className="mb-4 flex items-start gap-3">
+        <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-100">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 text-blue-600">
             <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
           </svg>
-          Không thể tự động lấy dữ liệu Facebook
-        </CardTitle>
-        <p className="text-xs text-blue-700 leading-relaxed mt-0.5">
-          Facebook hạn chế truy cập tự động. Thêm thông tin shop bên dưới để AI
-          phân tích chính xác hơn — hoặc bỏ qua nếu không có.
-        </p>
-      </CardHeader>
+        </div>
+        <div>
+          <p className="text-sm font-semibold font-['Lexend'] text-blue-900">
+            Không thể tự động lấy dữ liệu Facebook
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-blue-700">
+            Thêm thông tin bên dưới để AI phân tích chính xác hơn — hoặc bỏ qua nếu không có.
+          </p>
+        </div>
+      </div>
 
-      <CardContent>
-        {/* Error summary — xuất hiện khi có lỗi, focus bằng ref cho a11y */}
-        {Object.keys(errors).length > 0 && (
-          <div
-            role="alert"
-            className="mb-4 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive"
-          >
-            <p className="font-semibold mb-1">Vui lòng kiểm tra lại:</p>
-            <ul className="list-disc pl-4 space-y-0.5">
-              {Object.values(errors).map((msg, i) => (
-                <li key={i}>{msg}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+      {/* Error summary */}
+      {Object.keys(errors).length > 0 && (
+        <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          <p className="font-semibold mb-1">Vui lòng kiểm tra lại:</p>
+          <ul className="list-disc pl-4 space-y-0.5">
+            {Object.values(errors).map((msg, i) => <li key={i}>{msg}</li>)}
+          </ul>
+        </div>
+      )}
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {/* Tên shop */}
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+
+        {/* Tên shop — bắt buộc */}
+        <div>
+          <label htmlFor={`${uid}-name`} className={labelCls}>
+            Tên shop / Fanpage <span className="text-[hsl(var(--destructive))]" aria-label="bắt buộc">*</span>
+          </label>
+          <input
+            id={`${uid}-name`}
+            type="text"
+            value={shopName}
+            onChange={(e) => { setShopName(e.target.value); setErrors(p => ({ ...p, shopName: "" })); }}
+            onBlur={() => { if (!shopName.trim()) setErrors(p => ({ ...p, shopName: "Vui lòng nhập tên shop hoặc fanpage." })); }}
+            placeholder="VD: Shop Thời Trang ABC"
+            className={inputCls(errors.shopName)}
+            aria-invalid={!!errors.shopName}
+            aria-describedby={errors.shopName ? `${uid}-name-err` : undefined}
+            disabled={isLoading}
+            autoComplete="off"
+          />
+          {errors.shopName && <p id={`${uid}-name-err`} className={errCls} role="alert">{errors.shopName}</p>}
+        </div>
+
+        {/* Row 1: Tuổi shop + Lượt theo dõi */}
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor={`${uid}-name`} className={labelBase}>
-              Tên shop / Fanpage
-              <span className="ml-1 text-destructive" aria-label="bắt buộc">*</span>
+            <label htmlFor={`${uid}-days`} className={labelCls}>
+              Lập shop cách đây <span className={hintCls}>(tuỳ chọn)</span>
             </label>
-            <input
-              id={`${uid}-name`}
-              type="text"
-              value={shopName}
-              onChange={(e) => {
-                setShopName(e.target.value);
-                if (errors.shopName) setErrors((p) => ({ ...p, shopName: "" }));
-              }}
-              onBlur={() => {
-                if (!shopName.trim())
-                  setErrors((p) => ({ ...p, shopName: "Vui lòng nhập tên shop hoặc fanpage." }));
-              }}
-              placeholder="VD: Shop Thời Trang ABC"
-              className={`${inputBase} ${errors.shopName ? errorInput : ""}`}
-              aria-invalid={!!errors.shopName}
-              aria-describedby={errors.shopName ? `${uid}-name-err` : undefined}
-              disabled={isLoading}
-              autoComplete="off"
-            />
-            {errors.shopName && (
-              <p id={`${uid}-name-err`} className={errorMsg} role="alert">
-                {errors.shopName}
-              </p>
-            )}
-          </div>
-
-          {/* Row: Followers + Ngày tạo */}
-          <div className="grid grid-cols-2 gap-3">
-            {/* Số followers */}
-            <div>
-              <label htmlFor={`${uid}-followers`} className={labelBase}>
-                Lượt theo dõi
-                <span className="ml-1 text-muted-foreground font-normal">(tuỳ chọn)</span>
-              </label>
+            <div className="relative">
               <input
-                id={`${uid}-followers`}
+                id={`${uid}-days`}
                 type="text"
                 inputMode="numeric"
-                value={followers}
-                onChange={(e) => {
-                  setFollowers(e.target.value);
-                  if (errors.followers) setErrors((p) => ({ ...p, followers: "" }));
-                }}
-                onBlur={() => {
-                  if (followers !== "" && parsePositiveInt(followers) === undefined)
-                    setErrors((p) => ({ ...p, followers: "Phải là số nguyên dương." }));
-                }}
-                placeholder="VD: 1200"
-                className={`${inputBase} ${errors.followers ? errorInput : ""}`}
-                aria-invalid={!!errors.followers}
-                aria-describedby={errors.followers ? `${uid}-followers-err` : undefined}
+                value={daysOld}
+                onChange={(e) => { setDaysOld(e.target.value); setErrors(p => ({ ...p, daysOld: "" })); }}
+                onBlur={() => { if (daysOld !== "" && parsePositiveInt(daysOld) === undefined) setErrors(p => ({ ...p, daysOld: "Phải là số nguyên dương." })); }}
+                placeholder="30"
+                className={inputCls(errors.daysOld) + " pr-10"}
+                aria-invalid={!!errors.daysOld}
+                aria-describedby={errors.daysOld ? `${uid}-days-err` : undefined}
                 disabled={isLoading}
               />
-              {errors.followers && (
-                <p id={`${uid}-followers-err`} className={errorMsg} role="alert">
-                  {errors.followers}
-                </p>
-              )}
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[hsl(var(--muted-foreground))]">ngày</span>
             </div>
-
-            {/* Ngày tạo shop */}
-            <div>
-              <label htmlFor={`${uid}-days`} className={labelBase}>
-                Lập shop cách đây
-                <span className="ml-1 text-muted-foreground font-normal">(tuỳ chọn)</span>
-              </label>
-              <div className="relative">
-                <input
-                  id={`${uid}-days`}
-                  type="text"
-                  inputMode="numeric"
-                  value={daysOld}
-                  onChange={(e) => {
-                    setDaysOld(e.target.value);
-                    if (errors.daysOld) setErrors((p) => ({ ...p, daysOld: "" }));
-                  }}
-                  onBlur={() => {
-                    if (daysOld !== "" && parsePositiveInt(daysOld) === undefined)
-                      setErrors((p) => ({ ...p, daysOld: "Phải là số nguyên dương." }));
-                  }}
-                  placeholder="VD: 30"
-                  className={`${inputBase} pr-10 ${errors.daysOld ? errorInput : ""}`}
-                  aria-invalid={!!errors.daysOld}
-                  aria-describedby={errors.daysOld ? `${uid}-days-err` : undefined}
-                  disabled={isLoading}
-                />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                  ngày
-                </span>
-              </div>
-              {errors.daysOld && (
-                <p id={`${uid}-days-err`} className={errorMsg} role="alert">
-                  {errors.daysOld}
-                </p>
-              )}
-            </div>
+            {errors.daysOld && <p id={`${uid}-days-err`} className={errCls} role="alert">{errors.daysOld}</p>}
           </div>
 
-          {/* Có đánh giá không */}
           <div>
-            <p className={`${labelBase} mb-2`} id={`${uid}-reviews-label`}>
-              Shop có đánh giá / review không?
-              <span className="ml-1 text-muted-foreground font-normal">(tuỳ chọn)</span>
-            </p>
-            <div
-              className="flex gap-3"
-              role="radiogroup"
-              aria-labelledby={`${uid}-reviews-label`}
-            >
-              {(["yes", "no", ""] as const).map((val) => {
-                const label = val === "yes" ? "Có" : val === "no" ? "Không" : "Không rõ";
-                const id = `${uid}-reviews-${val || "unknown"}`;
-                return (
-                  <label
-                    key={val}
-                    htmlFor={id}
-                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors select-none ${
-                      hasReviews === val
-                        ? "border-blue-400 bg-blue-50 text-blue-800"
-                        : "border-border hover:bg-muted"
-                    } ${isLoading ? "pointer-events-none opacity-50" : ""}`}
-                  >
-                    <input
-                      id={id}
-                      type="radio"
-                      name={`${uid}-reviews`}
-                      value={val}
-                      checked={hasReviews === val}
-                      onChange={() => setHasReviews(val)}
-                      className="sr-only"
-                      disabled={isLoading}
-                    />
-                    {label}
-                  </label>
-                );
-              })}
+            <label htmlFor={`${uid}-followers`} className={labelCls}>
+              Lượt theo dõi <span className={hintCls}>(tuỳ chọn)</span>
+            </label>
+            <input
+              id={`${uid}-followers`}
+              type="text"
+              inputMode="numeric"
+              value={followers}
+              onChange={(e) => { setFollowers(e.target.value); setErrors(p => ({ ...p, followers: "" })); }}
+              onBlur={() => { if (followers !== "" && parsePositiveInt(followers) === undefined) setErrors(p => ({ ...p, followers: "Phải là số nguyên dương." })); }}
+              placeholder="1200"
+              className={inputCls(errors.followers)}
+              aria-invalid={!!errors.followers}
+              aria-describedby={errors.followers ? `${uid}-followers-err` : undefined}
+              disabled={isLoading}
+            />
+            {errors.followers && <p id={`${uid}-followers-err`} className={errCls} role="alert">{errors.followers}</p>}
+          </div>
+        </div>
+
+        {/* Row 2: Rating + Số đánh giá */}
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor={`${uid}-rating`} className={labelCls}>
+              Rating <span className={hintCls}>(0–5, tuỳ chọn)</span>
+            </label>
+            <div className="relative">
+              <input
+                id={`${uid}-rating`}
+                type="text"
+                inputMode="decimal"
+                value={rating}
+                onChange={(e) => { setRating(e.target.value); setErrors(p => ({ ...p, rating: "" })); }}
+                onBlur={() => {
+                  if (rating !== "") {
+                    const r = parsePositiveFloat(rating);
+                    if (r === undefined || r > 5) setErrors(p => ({ ...p, rating: "Rating từ 0 đến 5." }));
+                  }
+                }}
+                placeholder="4.5"
+                className={inputCls(errors.rating) + " pr-6"}
+                aria-invalid={!!errors.rating}
+                aria-describedby={errors.rating ? `${uid}-rating-err` : undefined}
+                disabled={isLoading}
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[hsl(var(--muted-foreground))]]">/5</span>
             </div>
+            {errors.rating && <p id={`${uid}-rating-err`} className={errCls} role="alert">{errors.rating}</p>}
           </div>
 
-          {/* Submit */}
-          <Button
-            type="submit"
-            disabled={isLoading}
-            size="lg"
-            className="w-full"
-          >
-            {isLoading ? (
-              <span className="flex items-center gap-2">
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                Đang phân tích lại...
-              </span>
-            ) : (
-              "Phân tích lại với thông tin này"
-            )}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+          <div>
+            <label htmlFor={`${uid}-reviews`} className={labelCls}>
+              Số đánh giá <span className={hintCls}>(tuỳ chọn)</span>
+            </label>
+            <input
+              id={`${uid}-reviews`}
+              type="text"
+              inputMode="numeric"
+              value={reviewCount}
+              onChange={(e) => { setReviewCount(e.target.value); setErrors(p => ({ ...p, reviewCount: "" })); }}
+              onBlur={() => { if (reviewCount !== "" && parsePositiveInt(reviewCount) === undefined) setErrors(p => ({ ...p, reviewCount: "Phải là số nguyên dương." })); }}
+              placeholder="128"
+              className={inputCls(errors.reviewCount)}
+              aria-invalid={!!errors.reviewCount}
+              aria-describedby={errors.reviewCount ? `${uid}-reviews-err` : undefined}
+              disabled={isLoading}
+            />
+            {errors.reviewCount && <p id={`${uid}-reviews-err`} className={errCls} role="alert">{errors.reviewCount}</p>}
+          </div>
+        </div>
+
+        {/* Submit */}
+        <Button
+          type="submit"
+          disabled={isLoading}
+          size="lg"
+          className="w-full rounded-xl bg-[hsl(var(--primary))] font-['Lexend'] font-semibold hover:bg-[hsl(var(--secondary))]"
+        >
+          {isLoading ? (
+            <span className="flex items-center gap-2">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" />
+              Đang phân tích lại...
+            </span>
+          ) : (
+            "Phân tích lại với thông tin này"
+          )}
+        </Button>
+      </form>
+    </div>
   );
 }

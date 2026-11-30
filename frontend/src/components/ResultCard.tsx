@@ -5,7 +5,7 @@
  * Design: Trust Navy + Swiss Minimal, SVG gauge, stagger animation
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { FacebookFallbackForm } from "@/components/FacebookFallbackForm";
 import type { AnalyzeResponse, RiskLevel, FacebookContext } from "@/lib/api";
 
@@ -129,13 +129,7 @@ function Section({ title, icon, children, className = "" }: {
   );
 }
 
-// ── Icons (Lucide-compatible inline SVG) ─────────────────────────────────────
-
-const IconCheck = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
-    <path d="M20 6L9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
+// ── Icons (inline SVG) ───────────────────────────────────────────────────────
 const IconAlert = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
     <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" strokeLinejoin="round" />

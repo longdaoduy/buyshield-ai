@@ -14,6 +14,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi">
+      <head>
+        <meta name="theme-color" content="#0F172A" />
+      </head>
       <body className="antialiased">{children}</body>
     </html>
   );

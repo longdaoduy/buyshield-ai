@@ -202,6 +202,7 @@ export default function HistoryPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    document.title = "Lịch sử kiểm tra — BuyShield AI";
     getHistory(20)
       .then(setItems)
       .catch(() => setError("Không thể tải lịch sử. Kiểm tra kết nối backend."))
