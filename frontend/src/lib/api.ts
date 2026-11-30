@@ -141,10 +141,11 @@ export async function getHistory(limit = 10): Promise<HistoryItem[]> {
   return res.json();
 }
 
-/** Phân tích ảnh screenshot chat */
-export async function analyzeImage(file: File): Promise<AnalyzeResponse> {
+/** Phân tích nhiều ảnh screenshot chat */
+export async function analyzeImage(files: File | File[]): Promise<AnalyzeResponse> {
   const formData = new FormData();
-  formData.append("file", file);
+  const fileList = Array.isArray(files) ? files : [files];
+  fileList.forEach((f) => formData.append("files", f));
 
   const res = await fetch(`${API_URL}/analyze-image`, {
     method: "POST",

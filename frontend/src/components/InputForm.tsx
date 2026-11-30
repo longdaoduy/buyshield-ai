@@ -56,7 +56,7 @@ export function InputForm({ onSubmit, onImageResult, isLoading, onReset }: Input
   const [justPasted, setJustPasted] = useState(false);
   const [imageLoading, setImageLoading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
-  const [imageName, setImageName] = useState<string | null>(null);
+  const [imageNames, setImageNames] = useState<string[]>([]);
   const pasteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -80,27 +80,26 @@ export function InputForm({ onSubmit, onImageResult, isLoading, onReset }: Input
   const handleClear = () => {
     setValue("");
     setJustPasted(false);
-    setImageName(null);
+    setImageNames([]);
     setImageError(null);
   };
 
   const handleImageClick = () => fileInputRef.current?.click();
 
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
     setImageError(null);
-    setImageName(file.name);
+    setImageNames(files.map((f) => f.name));
     setImageLoading(true);
     try {
-      const result = await analyzeImage(file);
+      const result = await analyzeImage(files);
       onImageResult?.(result);
     } catch (err) {
       setImageError(err instanceof Error ? err.message : "Không thể phân tích ảnh");
-      setImageName(null);
+      setImageNames([]);
     } finally {
       setImageLoading(false);
-      // Reset file input để có thể upload lại cùng file
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };

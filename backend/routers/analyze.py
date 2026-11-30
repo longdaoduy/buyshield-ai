@@ -118,18 +118,19 @@ async def history(limit: int = 10):
 
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
-MAX_IMAGE_SIZE = 10 * 1024 * 1024  # 10MB
+MAX_IMAGE_SIZE = 10 * 1024 * 1024  # 10MB per file
+MAX_IMAGES = 5  # tối đa 5 ảnh mỗi lần
 
 
 @router.post("/analyze-image", response_model=AnalyzeResponse)
 async def analyze_image(
-    file: UploadFile = File(...),
+    files: list[UploadFile] = File(...),
     http_request: Request = None,
     response: Response = None,
 ):
     """
-    Nhận screenshot ảnh đoạn chat → extract text bằng vision model
-    → phân tích lừa đảo như /analyze thông thường.
+    Nhận 1 hoặc nhiều screenshot ảnh đoạn chat → extract text bằng vision model
+    → gộp tất cả text lại → phân tích lừa đảo.
     """
     # Rate limiting
     client_ip = http_request.client.host if http_request and http_request.client else "unknown"
@@ -139,20 +140,13 @@ async def analyze_image(
             detail="Bạn đã gửi quá nhiều yêu cầu. Vui lòng chờ 1 phút rồi thử lại.",
         )
 
-    # Validate file type
-    content_type = file.content_type or "image/jpeg"
-    if content_type not in ALLOWED_IMAGE_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Chỉ hỗ trợ ảnh JPG, PNG, WebP hoặc GIF. Nhận được: {content_type}",
-        )
+    if not files:
+        raise HTTPException(status_code=400, detail="Vui lòng chọn ít nhất 1 ảnh.")
 
-    # Đọc file
-    image_bytes = await file.read()
-    if len(image_bytes) > MAX_IMAGE_SIZE:
+    if len(files) > MAX_IMAGES:
         raise HTTPException(
             status_code=400,
-            detail="Ảnh quá lớn. Vui lòng upload ảnh nhỏ hơn 10MB.",
+            detail=f"Tối đa {MAX_IMAGES} ảnh mỗi lần. Bạn đã gửi {len(files)} ảnh.",
         )
 
     # Request ID
@@ -160,41 +154,61 @@ async def analyze_image(
     if response:
         response.headers["X-Request-ID"] = request_id
 
-    # Convert sang base64
-    image_base64 = base64.b64encode(image_bytes).decode("utf-8")
+    # Extract text từ từng ảnh
+    all_texts: list[str] = []
+    errors: list[str] = []
 
-    # Extract text từ ảnh bằng vision model
-    try:
-        extracted_text = extract_text_from_image(image_base64, content_type)
-    except Exception:
-        raise HTTPException(
-            status_code=502,
-            detail="Không thể đọc nội dung ảnh. Vui lòng thử lại hoặc copy text thủ công.",
-        )
+    for idx, file in enumerate(files, start=1):
+        # Validate type
+        content_type = file.content_type or "image/jpeg"
+        if content_type not in ALLOWED_IMAGE_TYPES:
+            errors.append(f"Ảnh {idx}: định dạng không hỗ trợ ({content_type})")
+            continue
 
-    if extracted_text == "KHÔNG_PHẢI_CHAT":
+        # Đọc bytes
+        image_bytes = await file.read()
+        if len(image_bytes) > MAX_IMAGE_SIZE:
+            errors.append(f"Ảnh {idx}: quá lớn (tối đa 10MB)")
+            continue
+
+        # Extract text
+        image_base64 = base64.b64encode(image_bytes).decode("utf-8")
+        try:
+            text = extract_text_from_image(image_base64, content_type)
+            if text and text != "KHÔNG_PHẢI_CHAT" and len(text) >= 5:
+                all_texts.append(f"[Ảnh {idx}]\n{text}")
+            elif text == "KHÔNG_PHẢI_CHAT":
+                errors.append(f"Ảnh {idx}: không phải đoạn chat")
+        except Exception:
+            errors.append(f"Ảnh {idx}: không đọc được nội dung")
+
+    # Không extract được text nào
+    if not all_texts:
+        detail = "Không đọc được nội dung từ ảnh."
+        if errors:
+            detail += " " + " | ".join(errors)
+        raise HTTPException(status_code=422, detail=detail)
+
+    # Gộp tất cả text từ các ảnh
+    combined_text = "\n\n".join(all_texts)
+
+    if len(combined_text) < 10:
         raise HTTPException(
             status_code=422,
-            detail="Ảnh này không phải đoạn chat. Vui lòng upload screenshot hội thoại mua bán.",
+            detail="Nội dung ảnh quá ngắn. Vui lòng đảm bảo ảnh rõ nét và có chữ.",
         )
 
-    if len(extracted_text) < 10:
-        raise HTTPException(
-            status_code=422,
-            detail="Không đọc được nội dung từ ảnh. Vui lòng đảm bảo ảnh rõ nét và có chữ.",
-        )
-
-    # Phân tích text vừa extract — giống /analyze
+    # Phân tích bằng AI
     result = await analyze_with_gemini(
         input_type=InputType.CHAT_TEXT,
-        raw_input=extracted_text,
+        raw_input=combined_text,
         shop_profile=None,
     )
 
     # Lưu Supabase
     analysis_id = await save_analysis(
         input_type=InputType.CHAT_TEXT,
-        raw_input=f"[IMAGE] {extracted_text[:400]}",
+        raw_input=f"[IMAGE x{len(files)}] {combined_text[:400]}",
         result=result,
     )
 
