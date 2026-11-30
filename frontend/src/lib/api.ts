@@ -141,6 +141,24 @@ export async function getHistory(limit = 10): Promise<HistoryItem[]> {
   return res.json();
 }
 
+/** Phân tích ảnh screenshot chat */
+export async function analyzeImage(file: File): Promise<AnalyzeResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(`${API_URL}/analyze-image`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Không thể phân tích ảnh, vui lòng thử lại");
+  }
+
+  return res.json();
+}
+
 /** Detect loại input ở client-side (để hiển thị badge real-time) */
 export function detectInputType(text: string): InputType {
   const t = text.trim();

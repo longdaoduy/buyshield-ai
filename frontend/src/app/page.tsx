@@ -239,6 +239,7 @@ export default function Home() {
           <div className="rounded-2xl border border-[hsl(var(--border))] bg-white p-6 shadow-sm">
             <InputForm
               onSubmit={handleSubmit}
+              onImageResult={(data) => setResult(data)}
               isLoading={isLoading}
               onReset={result ? handleReset : undefined}
             />

@@ -12,7 +12,7 @@
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { detectInputType, INPUT_TYPE_LABELS, type InputType } from "@/lib/api";
+import { detectInputType, INPUT_TYPE_LABELS, analyzeImage, type InputType } from "@/lib/api";
 
 const MAX_CHARS = 5000; // khớp với backend validator
 
@@ -45,15 +45,20 @@ const BADGE_STYLE: Record<InputType, string> = {
 
 interface InputFormProps {
   onSubmit: (input: string) => void;
+  onImageResult?: (result: import("@/lib/api").AnalyzeResponse) => void;
   isLoading: boolean;
   /** Khi đã có kết quả — page.tsx truyền callback này để hiện nút "Kiểm tra lại" */
   onReset?: () => void;
 }
 
-export function InputForm({ onSubmit, isLoading, onReset }: InputFormProps) {
+export function InputForm({ onSubmit, onImageResult, isLoading, onReset }: InputFormProps) {
   const [value, setValue] = useState("");
   const [justPasted, setJustPasted] = useState(false);
+  const [imageLoading, setImageLoading] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [imageName, setImageName] = useState<string | null>(null);
   const pasteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const inputType = value.trim() ? detectInputType(value) : null;
   const charCount = value.length;
@@ -75,6 +80,29 @@ export function InputForm({ onSubmit, isLoading, onReset }: InputFormProps) {
   const handleClear = () => {
     setValue("");
     setJustPasted(false);
+    setImageName(null);
+    setImageError(null);
+  };
+
+  const handleImageClick = () => fileInputRef.current?.click();
+
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageError(null);
+    setImageName(file.name);
+    setImageLoading(true);
+    try {
+      const result = await analyzeImage(file);
+      onImageResult?.(result);
+    } catch (err) {
+      setImageError(err instanceof Error ? err.message : "Không thể phân tích ảnh");
+      setImageName(null);
+    } finally {
+      setImageLoading(false);
+      // Reset file input để có thể upload lại cùng file
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -193,6 +221,51 @@ export function InputForm({ onSubmit, isLoading, onReset }: InputFormProps) {
           </button>
         ))}
       </div>
+
+      {/* Upload ảnh */}
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-[hsl(var(--border))]" />
+        <span className="text-xs text-[hsl(var(--muted-foreground))]">hoặc</span>
+        <div className="h-px flex-1 bg-[hsl(var(--border))]" />
+      </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        className="hidden"
+        onChange={handleImageChange}
+        aria-label="Upload ảnh screenshot chat"
+      />
+
+      <button
+        type="button"
+        onClick={handleImageClick}
+        disabled={isLoading || imageLoading}
+        className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[hsl(var(--border))] px-4 py-3 text-sm text-[hsl(var(--muted-foreground))] transition-colors hover:border-[hsl(var(--secondary))] hover:bg-[hsl(var(--muted))] hover:text-[hsl(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] disabled:opacity-50 disabled:pointer-events-none"
+      >
+        {imageLoading ? (
+          <>
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+            Đang đọc ảnh...
+          </>
+        ) : (
+          <>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <path d="M21 15l-5-5L5 21" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            {imageName ? imageName : "Upload ảnh screenshot đoạn chat"}
+          </>
+        )}
+      </button>
+
+      {imageError && (
+        <p className="text-xs text-[hsl(var(--destructive))]" role="alert">
+          ❌ {imageError}
+        </p>
+      )}
 
       {/* Submit */}
       <Button
