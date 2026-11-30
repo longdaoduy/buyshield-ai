@@ -1,250 +1,169 @@
 """
-Unit tests for the scam detection AI engine (services/ai/gemini.py).
-
-All tests mock the OpenRouter API — no real network calls are made.
+Unit tests cho AI analysis engine (Decisions API).
+Tất cả API calls đều được mock — không cần OPENROUTER_API_KEY.
 """
-import json
-import sys
-import os
-
-# Ensure the backend package root is on sys.path so imports resolve correctly
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
-
-from models.schemas import AnalysisResult, InputType, ShopProfile
+from unittest.mock import patch, MagicMock
+from models.schemas import InputType, RiskLevel, ShopProfile
 from services.ai.gemini import analyze_with_gemini
 
 
-def _make_api_response(score: int, risk_level: str, red_flags: list[str],
-                       explanation: str = "Test explanation",
-                       recommendation: str = "Cẩn thận, hãy kiểm tra thêm") -> MagicMock:
-    """Build a minimal mock that mimics openai.ChatCompletion response structure."""
-    payload = {
-        "score": score,
-        "risk_level": risk_level,
-        "red_flags": red_flags,
-        "explanation": explanation,
-        "recommendation": recommendation,
+def _mock_answers(
+    deposit: float = 0.1,
+    urgency: float = 0.1,
+    offplatform: float = 0.1,
+    risk_choice: str = "safe",
+    trust_score: float = 0.85,
+) -> dict:
+    """Tạo mock answers từ Decisions API"""
+    return {
+        "has_deposit_request": {"noul": deposit},
+        "has_urgency_pressure": {"noul": urgency},
+        "has_off_platform_push": {"noul": offplatform},
+        "risk_category": {
+            "choice": risk_choice,
+            "probabilities": {"safe": 0.1, "warning": 0.1, "danger": 0.8},
+        },
+        "trust_score": {"score": trust_score},
     }
-    message = MagicMock()
-    message.content = json.dumps(payload, ensure_ascii=False)
-
-    choice = MagicMock()
-    choice.message = message
-
-    response = MagicMock()
-    response.choices = [choice]
-    return response
 
 
-# ---------------------------------------------------------------------------
-# Test 1 — Obvious scam chat
-# ---------------------------------------------------------------------------
+@pytest.fixture(autouse=True)
+def mock_decisions_api():
+    """Mock _call_decisions_api cho tất cả test"""
+    with patch("services.ai.gemini._call_decisions_api") as mock:
+        yield mock
 
+
+# --- Test 1: Chat lừa đảo rõ ràng ---
 @pytest.mark.asyncio
-async def test_obvious_scam_chat():
-    """Chat with deposit request, urgency language, off-platform push → danger."""
-    mock_response = _make_api_response(
-        score=20,
-        risk_level="danger",
-        red_flags=[
-            "Yêu cầu đặt cọc ngoài nền tảng",
-            "Tạo áp lực khẩn cấp giả tạo",
-            "Yêu cầu chuyển sang Zalo/Telegram",
-        ],
-        explanation="Shop yêu cầu cọc tiền qua Zalo với lý do khan hiếm hàng.",
-        recommendation="Không nên cọc tiền",
+async def test_obvious_scam_chat(mock_decisions_api):
+    mock_decisions_api.return_value = _mock_answers(
+        deposit=0.95,
+        urgency=0.92,
+        offplatform=0.88,
+        risk_choice="danger",
+        trust_score=0.1,
     )
 
-    chat_text = (
-        "Người bán: Em ơi, sản phẩm này chỉ còn 1 cái thôi, đang có người khác hỏi.\n"
-        "Người bán: Em cần đặt cọc 500k qua Zalo của chị ngay để giữ hàng nhé.\n"
-        "Người bán: Nền tảng này lâu lắm, chị gửi số tài khoản cho em chuyển thẳng đi.\n"
-        "Người mua: Nhưng mà em muốn thanh toán qua app.\n"
-        "Người bán: Không được đâu em, hàng sắp hết rồi, chuyển ngay đi không là mất hàng."
+    result = await analyze_with_gemini(
+        input_type=InputType.CHAT_TEXT,
+        raw_input="Em chỉ còn 1 cái thôi, anh cọc 500k trong 15 phút nhé, chuyển khoản thẳng cho em",
+        shop_profile=None,
     )
 
-    with patch("services.ai.gemini.AsyncOpenAI") as MockClient:
-        mock_instance = MagicMock()
-        mock_instance.chat.completions.create = AsyncMock(return_value=mock_response)
-        MockClient.return_value = mock_instance
-
-        result = await analyze_with_gemini(
-            input_type=InputType.CHAT_TEXT,
-            raw_input=chat_text,
-            shop_profile=None,
-        )
-
-    assert isinstance(result, AnalysisResult)
-    assert result.score < 40, f"Expected score < 40, got {result.score}"
-    assert result.risk_level == "danger", f"Expected 'danger', got {result.risk_level}"
-    assert len(result.red_flags) > 0, "Expected non-empty red_flags"
+    assert result.score < 40, f"Expected score < 40 for scam chat, got {result.score}"
+    assert result.risk_level == RiskLevel.DANGER
+    assert len(result.red_flags) > 0
+    assert result.recommendation == "Không nên cọc tiền"
 
 
-# ---------------------------------------------------------------------------
-# Test 2 — Normal chat
-# ---------------------------------------------------------------------------
-
+# --- Test 2: Chat bình thường ---
 @pytest.mark.asyncio
-async def test_normal_chat():
-    """Normal buyer/seller chat about ordering on platform → safe."""
-    mock_response = _make_api_response(
-        score=85,
-        risk_level="safe",
-        red_flags=[],
-        explanation="Hội thoại bình thường, thanh toán qua nền tảng.",
-        recommendation="Nên mua",
+async def test_normal_chat(mock_decisions_api):
+    mock_decisions_api.return_value = _mock_answers(
+        deposit=0.05,
+        urgency=0.08,
+        offplatform=0.03,
+        risk_choice="safe",
+        trust_score=0.90,
     )
 
-    chat_text = (
-        "Người mua: Shop ơi, áo này còn size L không ạ?\n"
-        "Người bán: Dạ còn ạ, em đặt hàng trên app rồi shop giao trong 2-3 ngày nhé.\n"
-        "Người mua: Phí ship bao nhiêu vậy shop?\n"
-        "Người bán: Miễn phí ship cho đơn từ 150k trên Shopee nha em.\n"
-        "Người mua: Vậy em đặt qua app luôn ạ, cảm ơn shop."
+    result = await analyze_with_gemini(
+        input_type=InputType.CHAT_TEXT,
+        raw_input="Shop ơi còn size L không? Dạ còn ạ, anh đặt qua app nhé để có bảo hành.",
+        shop_profile=None,
     )
 
-    with patch("services.ai.gemini.AsyncOpenAI") as MockClient:
-        mock_instance = MagicMock()
-        mock_instance.chat.completions.create = AsyncMock(return_value=mock_response)
-        MockClient.return_value = mock_instance
-
-        result = await analyze_with_gemini(
-            input_type=InputType.CHAT_TEXT,
-            raw_input=chat_text,
-            shop_profile=None,
-        )
-
-    assert isinstance(result, AnalysisResult)
-    assert result.score > 70, f"Expected score > 70, got {result.score}"
-    assert result.risk_level == "safe", f"Expected 'safe', got {result.risk_level}"
+    assert result.score > 70, f"Expected score > 70 for normal chat, got {result.score}"
+    assert result.risk_level == RiskLevel.SAFE
+    assert result.recommendation == "Nên mua"
 
 
-# ---------------------------------------------------------------------------
-# Test 3 — New shop with no sales
-# ---------------------------------------------------------------------------
-
+# --- Test 3: Shop mới tạo, 0 đơn ---
 @pytest.mark.asyncio
-async def test_new_shop():
-    """New shop with no sales history → score < 50."""
-    mock_response = _make_api_response(
-        score=25,
-        risk_level="danger",
-        red_flags=[
-            "Shop mới tạo dưới 30 ngày",
-            "Không có đơn hàng nào",
-            "Chưa được xác thực",
-        ],
-        explanation="Shop mới hoạt động 10 ngày, chưa có đơn hàng và chưa xác thực.",
-        recommendation="Không nên cọc tiền",
+async def test_new_shop(mock_decisions_api):
+    mock_decisions_api.return_value = _mock_answers(
+        deposit=0.3,
+        urgency=0.4,
+        offplatform=0.2,
+        risk_choice="warning",
+        trust_score=0.35,
     )
 
-    shop_profile = ShopProfile(
+    shop = ShopProfile(
         platform="shopee",
-        shop_name="Shop Mới Test",
+        shop_name="Shop Giày Rẻ VN",
         created_days_ago=10,
+        rating=5.0,
+        rating_count=2,
         total_sold=0,
         is_verified=False,
-        rating=None,
-        rating_count=0,
         scrape_failed=False,
     )
 
-    with patch("services.ai.gemini.AsyncOpenAI") as MockClient:
-        mock_instance = MagicMock()
-        mock_instance.chat.completions.create = AsyncMock(return_value=mock_response)
-        MockClient.return_value = mock_instance
-
-        result = await analyze_with_gemini(
-            input_type=InputType.LINK_SHOPEE,
-            raw_input="https://shopee.vn/shop/new_shop_test",
-            shop_profile=shop_profile,
-        )
-
-    assert isinstance(result, AnalysisResult)
-    assert result.score < 50, f"Expected score < 50, got {result.score}"
-
-
-# ---------------------------------------------------------------------------
-# Test 4 — Trusted established shop
-# ---------------------------------------------------------------------------
-
-@pytest.mark.asyncio
-async def test_trusted_shop():
-    """Trusted established shop with high rating and many sales → score > 70."""
-    mock_response = _make_api_response(
-        score=90,
-        risk_level="safe",
-        red_flags=[],
-        explanation="Shop uy tín lâu năm, nhiều đánh giá tích cực và xác thực chính hãng.",
-        recommendation="Nên mua",
+    result = await analyze_with_gemini(
+        input_type=InputType.LINK_SHOPEE,
+        raw_input="https://shopee.vn/shop/123456",
+        shop_profile=shop,
     )
 
-    shop_profile = ShopProfile(
+    assert result.score < 50, f"Expected score < 50 for new shop, got {result.score}"
+    # Phải có red flag về shop mới
+    flags_text = " ".join(result.red_flags).lower()
+    assert "ngày" in flags_text or "đơn" in flags_text or "xác thực" in flags_text
+
+
+# --- Test 4: Shop uy tín ---
+@pytest.mark.asyncio
+async def test_trusted_shop(mock_decisions_api):
+    mock_decisions_api.return_value = _mock_answers(
+        deposit=0.02,
+        urgency=0.03,
+        offplatform=0.01,
+        risk_choice="safe",
+        trust_score=0.95,
+    )
+
+    shop = ShopProfile(
         platform="shopee",
-        shop_name="Apple Official Store",
+        shop_name="Nike Official Store",
         created_days_ago=1500,
-        total_sold=50000,
-        is_verified=True,
         rating=4.8,
         rating_count=2000,
-        response_rate=98.0,
-        response_time_minutes=5,
+        total_sold=50000,
+        is_verified=True,
         scrape_failed=False,
     )
 
-    with patch("services.ai.gemini.AsyncOpenAI") as MockClient:
-        mock_instance = MagicMock()
-        mock_instance.chat.completions.create = AsyncMock(return_value=mock_response)
-        MockClient.return_value = mock_instance
+    result = await analyze_with_gemini(
+        input_type=InputType.LINK_SHOPEE,
+        raw_input="https://shopee.vn/shop/nike-official",
+        shop_profile=shop,
+    )
 
-        result = await analyze_with_gemini(
-            input_type=InputType.LINK_SHOPEE,
-            raw_input="https://shopee.vn/apple_official",
-            shop_profile=shop_profile,
-        )
-
-    assert isinstance(result, AnalysisResult)
-    assert result.score > 70, f"Expected score > 70, got {result.score}"
-    assert result.risk_level == "safe", f"Expected 'safe', got {result.risk_level}"
+    assert result.score > 70, f"Expected score > 70 for trusted shop, got {result.score}"
+    assert result.risk_level == RiskLevel.SAFE
 
 
-# ---------------------------------------------------------------------------
-# Test 5 — Ambiguous chat with off-platform mention
-# ---------------------------------------------------------------------------
-
+# --- Test 5: Chat mơ hồ — có dấu hiệu nhẹ ---
 @pytest.mark.asyncio
-async def test_ambiguous_chat():
-    """Vague chat where seller mentions Zalo → risk_level == 'warning'."""
-    mock_response = _make_api_response(
-        score=55,
-        risk_level="warning",
-        red_flags=["Đề xuất liên lạc ngoài nền tảng (Zalo)"],
-        explanation="Chat phần lớn bình thường nhưng người bán đề nghị nhắn Zalo để hỗ trợ.",
-        recommendation="Cẩn thận, hãy kiểm tra thêm",
+async def test_ambiguous_chat(mock_decisions_api):
+    mock_decisions_api.return_value = _mock_answers(
+        deposit=0.3,
+        urgency=0.25,
+        offplatform=0.75,  # hỏi chuyển Zalo nhưng chưa rõ lý do
+        risk_choice="warning",
+        trust_score=0.50,
     )
 
-    chat_text = (
-        "Người mua: Shop ơi, em muốn hỏi thêm về sản phẩm này.\n"
-        "Người bán: Dạ sản phẩm còn hàng em ơi, chất lượng tốt lắm.\n"
-        "Người mua: Cho em hỏi bảo hành bao lâu ạ?\n"
-        "Người bán: Bảo hành 12 tháng nha em. Nếu cần tư vấn thêm thì nhắn Zalo "
-        "của shop cho nhanh nha em: 0909xxxxxx.\n"
-        "Người mua: À vậy ạ, em cân nhắc thêm."
+    result = await analyze_with_gemini(
+        input_type=InputType.CHAT_TEXT,
+        raw_input="Mình chat qua Zalo cho tiện nha bạn, số tôi là 0909...",
+        shop_profile=None,
     )
 
-    with patch("services.ai.gemini.AsyncOpenAI") as MockClient:
-        mock_instance = MagicMock()
-        mock_instance.chat.completions.create = AsyncMock(return_value=mock_response)
-        MockClient.return_value = mock_instance
-
-        result = await analyze_with_gemini(
-            input_type=InputType.CHAT_TEXT,
-            raw_input=chat_text,
-            shop_profile=None,
-        )
-
-    assert isinstance(result, AnalysisResult)
-    assert result.risk_level == "warning", f"Expected 'warning', got {result.risk_level}"
+    assert result.risk_level == RiskLevel.WARNING
+    # Off-platform push phải được đánh dấu
+    flags_text = " ".join(result.red_flags).lower()
+    assert "nền tảng" in flags_text or "zalo" in flags_text or "messenger" in flags_text
