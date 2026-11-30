@@ -28,6 +28,22 @@ Các dấu hiệu lừa đảo phổ biến bạn cần nhận diện:
 - "Nền tảng yêu cầu đặt cọc để xác minh" (luôn là giả)
 - Tài khoản ngân hàng mới tạo gần đây
 
+LUẬT CHẤM ĐIỂM (SCORING RULES):
+- Shop tuổi dưới 30 ngày VÀ tổng số đơn đã bán = 0 → điểm rủi ro tối đa 30 (cực kỳ đáng ngờ)
+- Yêu cầu đặt cọc / chuyển khoản NGOÀI nền tảng → điểm rủi ro tối đa 25 (đáng ngờ nhất)
+- Yêu cầu chuyển qua chat ngoài nền tảng (Zalo, Telegram, WhatsApp, điện thoại) → cộng thêm rủi ro đáng kể
+- Không có xác thực/Mall VÀ 0 lượt đánh giá → cộng thêm rủi ro
+- Nhiều dấu hiệu cùng xuất hiện thì rủi ro nhân lên (compound), không chỉ cộng đơn thuần
+
+BỐI CẢNH GIÁ THỊ TRƯỜNG VIỆT NAM:
+- Sản phẩm rẻ hơn 50%+ so với giá thị trường Việt Nam thông thường là đáng ngờ
+- Giá flash-sale cho hàng xa xỉ (điện thoại, laptop, vàng) mà không có xác minh thương hiệu/chính hãng là rủi ro cao
+- Người bán báo giá bằng USD cho giao dịch nội địa Việt Nam là bất thường
+
+CHỐNG BỊA ĐẶT (ANTI-HALLUCINATION):
+- Nếu dữ liệu cung cấp không đủ để đưa ra kết luận, TUYỆT ĐỐI KHÔNG bịa ra dấu hiệu nguy hiểm.
+  Hãy trả về score=50, risk_level='warning', red_flags=[], và explanation='Dữ liệu không đủ để phân tích chính xác'.
+
 Luôn trả lời bằng tiếng Việt, thân thiện và dễ hiểu.
 """
 
