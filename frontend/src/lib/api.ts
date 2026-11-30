@@ -44,6 +44,17 @@ export interface AnalyzeResponse {
   analysis_id?: string;
 }
 
+/**
+ * Thông tin bổ sung user tự nhập khi Facebook scrape thất bại.
+ * Được nối vào cuối input gốc trước khi gửi lại /analyze.
+ */
+export interface FacebookContext {
+  shop_name: string;
+  follower_count?: number;
+  created_days_ago?: number;
+  has_reviews?: boolean;
+}
+
 export interface HistoryItem {
   id: string;
   input_type: InputType;
@@ -67,6 +78,31 @@ export async function analyze(input: string): Promise<AnalyzeResponse> {
   }
 
   return res.json();
+}
+
+/** Phân tích lại link Facebook kèm context bổ sung từ user */
+export async function analyzeWithContext(
+  originalInput: string,
+  ctx: FacebookContext
+): Promise<AnalyzeResponse> {
+  const lines = [
+    `[Thông tin bổ sung về shop Facebook]:`,
+    `- Tên shop: ${ctx.shop_name}`,
+    ctx.follower_count !== undefined
+      ? `- Số lượt theo dõi: ${ctx.follower_count.toLocaleString()}`
+      : null,
+    ctx.created_days_ago !== undefined
+      ? `- Lập shop cách đây: ${ctx.created_days_ago} ngày`
+      : null,
+    ctx.has_reviews !== undefined
+      ? `- Có đánh giá/review: ${ctx.has_reviews ? "Có" : "Không"}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const enrichedInput = `${originalInput}\n\n${lines}`;
+  return analyze(enrichedInput);
 }
 
 /** Kiểm tra kết nối backend */

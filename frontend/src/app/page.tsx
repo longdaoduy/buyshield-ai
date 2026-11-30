@@ -9,9 +9,10 @@
  */
 
 import { useState } from "react";
+import Link from "next/link";
 import { InputForm } from "@/components/InputForm";
 import { ResultCard } from "@/components/ResultCard";
-import { analyze, type AnalyzeResponse } from "@/lib/api";
+import { analyze, analyzeWithContext, type AnalyzeResponse, type FacebookContext } from "@/lib/api";
 
 const LOADING_MESSAGES = [
   "Đang kiểm tra thông tin shop...",
@@ -22,7 +23,9 @@ const LOADING_MESSAGES = [
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
+  const [isReanalyzing, setIsReanalyzing] = useState(false);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  const [lastInput, setLastInput] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [loadingMsg, setLoadingMsg] = useState(LOADING_MESSAGES[0]);
 
@@ -30,6 +33,7 @@ export default function Home() {
     setIsLoading(true);
     setResult(null);
     setError(null);
+    setLastInput(input);
 
     // Rotate loading messages mỗi 2 giây
     let msgIndex = 0;
@@ -50,6 +54,21 @@ export default function Home() {
     }
   };
 
+  /** Phân tích lại với context Facebook do user cung cấp */
+  const handleReanalyze = async (ctx: FacebookContext) => {
+    if (!lastInput) return;
+    setIsReanalyzing(true);
+    setError(null);
+    try {
+      const data = await analyzeWithContext(lastInput, ctx);
+      setResult(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Có lỗi xảy ra, vui lòng thử lại");
+    } finally {
+      setIsReanalyzing(false);
+    }
+  };
+
   return (
     <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
       <div className="mx-auto max-w-2xl px-4 py-10">
@@ -65,6 +84,12 @@ export default function Home() {
             Dán link sản phẩm hoặc đoạn chat với người bán — AI phân tích độ uy tín
             và cảnh báo dấu hiệu lừa đảo <strong>trước khi bạn chuyển tiền</strong>.
           </p>
+          <Link
+            href="/history"
+            className="mt-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+          >
+            🕐 Xem lịch sử phân tích
+          </Link>
         </div>
 
         {/* Input form */}
@@ -88,7 +113,13 @@ export default function Home() {
         )}
 
         {/* Result */}
-        {result && !isLoading && <ResultCard data={result} />}
+        {result && !isLoading && (
+          <ResultCard
+            data={result}
+            onReanalyze={handleReanalyze}
+            isReanalyzing={isReanalyzing}
+          />
+        )}
       </div>
     </main>
   );

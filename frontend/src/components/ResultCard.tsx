@@ -5,11 +5,11 @@
  *
  * TODO (Người 1 — Task 5):
  *  - Thêm animation khi score meter fill dần
- *  - Thêm section thông tin shop (nếu scrape thành công)
  */
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { AnalyzeResponse, RiskLevel } from "@/lib/api";
+import { FacebookFallbackForm } from "@/components/FacebookFallbackForm";
+import type { AnalyzeResponse, RiskLevel, FacebookContext } from "@/lib/api";
 
 const RISK_CONFIG: Record<
   RiskLevel,
@@ -37,11 +37,20 @@ const RISK_CONFIG: Record<
 
 interface ResultCardProps {
   data: AnalyzeResponse;
+  /** Gọi khi user submit FacebookFallbackForm để phân tích lại */
+  onReanalyze?: (ctx: FacebookContext) => void;
+  isReanalyzing?: boolean;
 }
 
-export function ResultCard({ data }: ResultCardProps) {
+export function ResultCard({ data, onReanalyze, isReanalyzing = false }: ResultCardProps) {
   const { result } = data;
   const config = RISK_CONFIG[result.risk_level];
+
+  /** Hiện fallback form khi: Facebook + scrape thất bại + có callback */
+  const showFallbackForm =
+    onReanalyze &&
+    result.shop_profile?.platform === "facebook" &&
+    result.shop_profile?.scrape_failed === true;
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -158,6 +167,14 @@ export function ResultCard({ data }: ResultCardProps) {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {/* Facebook fallback: hiện khi scrape thất bại */}
+      {showFallbackForm && (
+        <FacebookFallbackForm
+          onSubmit={onReanalyze!}
+          isLoading={isReanalyzing}
+        />
       )}
     </div>
   );
