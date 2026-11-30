@@ -165,7 +165,7 @@ def _answers_to_result(
     shop_profile: ShopProfile | None,
     raw_input: str,
 ) -> AnalysisResult:
-    # Score từ trust_score
+    # Score từ trust_score (0 = không tin tưởng, 1 = tin tưởng)
     raw_trust = answers.get("trust_score", {}).get("score", 0.5)
     score = max(0, min(100, int(raw_trust * 100)))
 
@@ -174,11 +174,32 @@ def _answers_to_result(
     risk_level_map = {"safe": RiskLevel.SAFE, "warning": RiskLevel.WARNING, "danger": RiskLevel.DANGER}
     risk_level = risk_level_map.get(risk_choice, RiskLevel.WARNING)
 
-    # Align score với risk_level
+    # ĐẢM BẢO score và risk_level LUÔN khớp nhau:
+    # - DANGER: 0-39 điểm
+    # - WARNING: 40-69 điểm  
+    # - SAFE: 70-100 điểm
+    
+    # Trường hợp 1: Score và risk_level mâu thuẫn → ƯU TIÊN SCORE (tin AI trust_score hơn)
+    if score >= 70:
+        risk_level = RiskLevel.SAFE
+    elif score <= 39:
+        risk_level = RiskLevel.DANGER
+    else:
+        # Score 40-69 → giữ risk_level từ AI hoặc default WARNING
+        if risk_level not in [RiskLevel.WARNING, RiskLevel.DANGER, RiskLevel.SAFE]:
+            risk_level = RiskLevel.WARNING
+    
+    # Trường hợp 2: Điều chỉnh score để khớp với risk_level (chỉ khi cần)
     if risk_level == RiskLevel.DANGER and score > 39:
         score = min(score, 39)
     elif risk_level == RiskLevel.SAFE and score < 70:
         score = max(score, 70)
+    elif risk_level == RiskLevel.WARNING:
+        # Đảm bảo WARNING nằm trong 40-69
+        if score < 40:
+            score = 40
+        elif score > 69:
+            score = 69
 
     # Red flags từ noul answers
     deposit_prob = answers.get("has_deposit_request", {}).get("noul", 0)
