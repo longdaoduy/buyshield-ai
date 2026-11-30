@@ -72,18 +72,21 @@ function SkeletonRow() {
 function EmptyState() {
   return (
     <div className="flex flex-col items-center gap-4 py-20 text-center">
-      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-3xl">
-        🕵️
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[rgb(var(--muted))]">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-7 w-7 text-[rgb(var(--muted-foreground))]" aria-hidden="true">
+          <path d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11 4.5-.85 8-5.75 8-11V6L12 2z" strokeLinejoin="round" />
+          <path d="M9 12l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </div>
       <div>
-        <p className="font-semibold text-foreground">Chưa có lịch sử phân tích</p>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="font-['Lexend'] font-semibold text-[rgb(var(--foreground))]">Chưa có lịch sử phân tích</p>
+        <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
           Dán link sản phẩm hoặc đoạn chat để bắt đầu kiểm tra.
         </p>
       </div>
       <Link
         href="/"
-        className="mt-2 inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className="mt-2 inline-flex h-9 items-center rounded-lg bg-[rgb(var(--primary))] px-4 text-sm font-medium text-white transition-colors hover:bg-[rgb(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--ring))]"
       >
         Kiểm tra ngay
       </Link>
@@ -100,54 +103,51 @@ function HistoryRow({ item, index }: { item: HistoryItem; index: number }) {
 
   return (
     <div
-      className="group flex items-center gap-4 rounded-xl border border-border bg-card px-5 py-4 transition-shadow hover:shadow-md animate-in fade-in slide-in-from-bottom-4 duration-300"
+      className="group flex items-center gap-4 rounded-2xl border border-[rgb(var(--border))] bg-white px-5 py-4 shadow-sm transition-shadow hover:shadow-md animate-in fade-in slide-in-from-bottom-4 duration-300"
       style={{ animationDelay: `${index * 60}ms`, animationFillMode: "both" }}
       aria-label={`Phân tích ${typeLabel} — điểm ${item.score}, ${risk.label}`}
     >
       {/* platform icon + risk dot */}
       <div className="relative shrink-0">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-xl select-none">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[rgb(var(--muted))] text-xl select-none">
           {icon}
         </div>
         <span
-          className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-card ${risk.dot}`}
+          className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-white ${risk.dot}`}
           aria-hidden="true"
         />
       </div>
 
       {/* main content */}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">
+        <p className="truncate text-sm font-medium text-[rgb(var(--foreground))]">
           {item.recommendation}
         </p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{typeLabel}</p>
+        <p className="mt-0.5 text-xs text-[rgb(var(--muted-foreground))]">{typeLabel}</p>
       </div>
 
       {/* score + risk badge */}
       <div className="flex shrink-0 flex-col items-end gap-1.5">
-        <span
-          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${risk.badge}`}
-        >
+        <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${risk.badge}`}>
           {risk.label}
         </span>
-        {/* mini score bar */}
         <div className="flex items-center gap-1.5">
-          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
+          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-[rgb(var(--muted))]">
             <div
               className={`h-full rounded-full transition-all duration-700 ${risk.bar}`}
               style={{ width: `${item.score}%` }}
             />
           </div>
-          <span className="w-6 text-right text-xs tabular-nums text-muted-foreground">
+          <span className="w-6 text-right text-xs tabular-nums text-[rgb(var(--muted-foreground))]">
             {item.score}
           </span>
         </div>
       </div>
 
-      {/* timestamp — hidden on mobile */}
+      {/* timestamp */}
       <time
         dateTime={item.created_at}
-        className="hidden shrink-0 text-xs text-muted-foreground sm:block"
+        className="hidden shrink-0 text-xs text-[rgb(var(--muted-foreground))] sm:block"
         title={formatDate(item.created_at)}
       >
         {formatDate(item.created_at)}
@@ -176,16 +176,16 @@ function StatsBar({ items }: { items: HistoryItem[] }) {
   ];
 
   return (
-    <div className="grid grid-cols-5 divide-x divide-border rounded-xl border border-border bg-card">
+    <div className="grid grid-cols-5 divide-x divide-[rgb(var(--border))] rounded-2xl border border-[rgb(var(--border))] bg-white shadow-sm">
       {stats.map((s) => (
-        <div key={s.label} className="flex flex-col items-center gap-0.5 py-3 px-2">
-          <span className={`text-xl font-bold tabular-nums ${s.color}`}>
+        <div key={s.label} className="flex flex-col items-center gap-0.5 py-4 px-2">
+          <span className={`font-['Lexend'] text-xl font-bold tabular-nums ${s.color}`}>
             {s.value}
           </span>
-          <span className="text-center text-[10px] text-muted-foreground leading-tight hidden sm:block">
+          <span className="hidden text-center text-[10px] leading-tight text-[rgb(var(--muted-foreground))] sm:block">
             {s.label}
           </span>
-          <span className="text-[10px] text-muted-foreground sm:hidden">
+          <span className="text-[10px] text-[rgb(var(--muted-foreground))] sm:hidden">
             {s.label.split(" ")[0]}
           </span>
         </div>
@@ -209,29 +209,42 @@ export default function HistoryPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
-      <div className="mx-auto max-w-2xl px-4 py-10">
-
-        {/* header */}
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <div className="mb-1 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-700 border border-blue-100">
-              🕐 Lịch sử phân tích
+    <main className="min-h-screen bg-[rgb(var(--background))]">
+      {/* ── Top nav ─────────────────────────────────────── */}
+      <header className="sticky top-0 z-10 border-b border-[rgb(var(--border))] bg-white/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
+          <Link href="/" className="flex items-center gap-2.5 hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--ring))] rounded">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[rgb(var(--primary))]">
+              <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
+                <path d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11 4.5-.85 8-5.75 8-11V6L12 2z" fill="white" fillOpacity="0.9" />
+                <path d="M9 12l2 2 4-4" stroke="rgb(var(--primary))" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Lịch sử kiểm tra
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              20 phân tích gần nhất
-            </p>
-          </div>
+            <span className="font-['Lexend'] text-sm font-semibold tracking-tight text-[rgb(var(--foreground))]">
+              BuyShield AI
+            </span>
+          </Link>
           <Link
             href="/"
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[rgb(var(--border))] bg-white px-3 text-xs font-medium text-[rgb(var(--foreground))] shadow-sm transition-colors hover:bg-[rgb(var(--muted))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--ring))]"
           >
-            <span aria-hidden="true">←</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-3.5 w-3.5" aria-hidden="true">
+              <path d="M19 12H5m7-7l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
             Kiểm tra mới
           </Link>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-2xl px-4 pb-16 pt-8">
+        {/* header */}
+        <div className="mb-8">
+          <h1 className="font-['Lexend'] text-2xl font-semibold tracking-tight text-[rgb(var(--foreground))] sm:text-3xl">
+            Lịch sử kiểm tra
+          </h1>
+          <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
+            20 phân tích gần nhất
+          </p>
         </div>
 
         {/* stats */}
@@ -274,7 +287,7 @@ export default function HistoryPage() {
 
         {/* footer note */}
         {!loading && !error && items.length > 0 && (
-          <p className="mt-8 text-center text-xs text-muted-foreground">
+          <p className="mt-8 text-center text-xs text-[rgb(var(--muted-foreground))]">
             Dữ liệu được lưu trên Supabase · Hiển thị {items.length} phân tích
           </p>
         )}

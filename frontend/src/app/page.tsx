@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * Trang chính BuyShield AI
- *
- * TODO (Người 1 — Task 5 + 7):
- *  - Thêm section lịch sử phân tích ở dưới
- *  - Thêm loading message thay đổi theo thời gian ("Đang kiểm tra shop...", "Đang phân tích AI...")
- */
-
 import { useState } from "react";
 import Link from "next/link";
 import { InputForm } from "@/components/InputForm";
@@ -25,7 +17,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [isReanalyzing, setIsReanalyzing] = useState(false);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
-  const [lastInput, setLastInput] = useState<string>("");
+  const [lastInput, setLastInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loadingMsg, setLoadingMsg] = useState(LOADING_MESSAGES[0]);
 
@@ -35,7 +27,6 @@ export default function Home() {
     setError(null);
     setLastInput(input);
 
-    // Rotate loading messages mỗi 2 giây
     let msgIndex = 0;
     const msgInterval = setInterval(() => {
       msgIndex = (msgIndex + 1) % LOADING_MESSAGES.length;
@@ -54,7 +45,6 @@ export default function Home() {
     }
   };
 
-  /** Phân tích lại với context Facebook do user cung cấp */
   const handleReanalyze = async (ctx: FacebookContext) => {
     if (!lastInput) return;
     setIsReanalyzing(true);
@@ -70,57 +60,125 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
-      <div className="mx-auto max-w-2xl px-4 py-10">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-1.5 text-sm text-blue-700 border border-blue-100">
-            🛡️ AI chống lừa đảo cọc hàng
+    <main className="min-h-screen bg-[rgb(var(--background))]">
+      {/* ── Top nav ───────────────────────────────────────── */}
+      <header className="sticky top-0 z-10 border-b border-[rgb(var(--border))] bg-white/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            {/* Shield icon */}
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[rgb(var(--primary))]">
+              <svg viewBox="0 0 24 24" fill="none" className="h-4.5 w-4.5" aria-hidden="true">
+                <path
+                  d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11 4.5-.85 8-5.75 8-11V6L12 2z"
+                  fill="white"
+                  fillOpacity="0.9"
+                />
+                <path
+                  d="M9 12l2 2 4-4"
+                  stroke="rgb(var(--primary))"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+            <span className="font-['Lexend'] text-sm font-semibold tracking-tight text-[rgb(var(--foreground))]">
+              BuyShield AI
+            </span>
           </div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            BuyShield AI
-          </h1>
-          <p className="mt-3 text-muted-foreground">
-            Dán link sản phẩm hoặc đoạn chat với người bán — AI phân tích độ uy tín
-            và cảnh báo dấu hiệu lừa đảo <strong>trước khi bạn chuyển tiền</strong>.
-          </p>
           <Link
             href="/history"
-            className="mt-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[rgb(var(--muted-foreground))] transition-colors hover:bg-[rgb(var(--muted))] hover:text-[rgb(var(--foreground))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--ring))]"
           >
-            🕐 Xem lịch sử phân tích
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-3.5 w-3.5" aria-hidden="true">
+              <path d="M12 8v4l3 3" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="12" cy="12" r="9" strokeLinecap="round" />
+            </svg>
+            Lịch sử
           </Link>
         </div>
+      </header>
 
-        {/* Input form */}
-        <div className="rounded-2xl border bg-white p-6 shadow-sm mb-6">
-          <InputForm onSubmit={handleSubmit} isLoading={isLoading} />
+      <div className="mx-auto max-w-2xl px-4 pb-16 pt-10">
+        {/* ── Hero ──────────────────────────────────────────── */}
+        <div className="mb-10 text-center animate-in fade-in slide-in-from-bottom-2 duration-500">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[rgb(var(--border))] bg-white px-4 py-1.5 text-xs font-medium text-[rgb(var(--muted-foreground))] shadow-sm">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-500" aria-hidden="true" />
+            Miễn phí · Không cần đăng ký
+          </div>
+
+          <h1 className="text-balance text-3xl font-['Lexend'] font-semibold tracking-tight text-[rgb(var(--foreground))] sm:text-4xl">
+            Kiểm tra uy tín shop<br />
+            <span className="text-[rgb(var(--secondary))]">trước khi chuyển tiền</span>
+          </h1>
+
+          <p className="mx-auto mt-4 max-w-md text-[rgb(var(--muted-foreground))] text-sm leading-relaxed">
+            Dán link Shopee, TikTok Shop, Facebook hoặc đoạn chat với người bán —
+            AI phân tích độ uy tín và phát hiện dấu hiệu lừa đảo cọc hàng.
+          </p>
         </div>
 
-        {/* Loading state */}
+        {/* ── Input card ────────────────────────────────────── */}
+        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500" style={{ animationDelay: "0.08s" }}>
+          <div className="rounded-2xl border border-[rgb(var(--border))] bg-white p-6 shadow-sm">
+            <InputForm onSubmit={handleSubmit} isLoading={isLoading} />
+          </div>
+        </div>
+
+        {/* ── Loading ───────────────────────────────────────── */}
         {isLoading && (
-          <div className="flex flex-col items-center gap-3 py-8 text-muted-foreground animate-in fade-in duration-300">
-            <div className="h-8 w-8 animate-spin rounded-full border-3 border-blue-500 border-t-transparent" />
-            <p className="text-sm">{loadingMsg}</p>
+          <div
+            className="mt-8 flex flex-col items-center gap-4 py-6 animate-in fade-in duration-300"
+            aria-live="polite"
+            aria-label={loadingMsg}
+          >
+            {/* Animated shield */}
+            <div className="relative flex h-14 w-14 items-center justify-center">
+              <div className="absolute inset-0 rounded-full border-2 border-[rgb(var(--border))]" />
+              <div className="absolute inset-0 rounded-full border-2 border-t-[rgb(var(--secondary))] animate-spin" />
+              <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6" aria-hidden="true">
+                <path
+                  d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11 4.5-.85 8-5.75 8-11V6L12 2z"
+                  fill="rgb(var(--secondary))"
+                  fillOpacity="0.15"
+                  stroke="rgb(var(--secondary))"
+                  strokeWidth="1.5"
+                />
+              </svg>
+            </div>
+            <p className="text-sm font-medium text-[rgb(var(--muted-foreground))]">{loadingMsg}</p>
           </div>
         )}
 
-        {/* Error state */}
+        {/* ── Error ─────────────────────────────────────────── */}
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 animate-in fade-in duration-300">
-            ❌ {error}
+          <div
+            role="alert"
+            className="mt-6 flex items-start gap-3 rounded-xl border border-[rgb(var(--risk-danger-border))] bg-[rgb(var(--risk-danger-bg))] p-4 text-sm text-[rgb(var(--risk-danger))] animate-in fade-in duration-300"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M12 8v4m0 4h.01" strokeLinecap="round" />
+            </svg>
+            {error}
           </div>
         )}
 
-        {/* Result */}
+        {/* ── Result ────────────────────────────────────────── */}
         {result && !isLoading && (
-          <ResultCard
-            data={result}
-            onReanalyze={handleReanalyze}
-            isReanalyzing={isReanalyzing}
-          />
+          <div className="mt-6">
+            <ResultCard
+              data={result}
+              onReanalyze={handleReanalyze}
+              isReanalyzing={isReanalyzing}
+            />
+          </div>
         )}
       </div>
+
+      {/* ── Footer ────────────────────────────────────────── */}
+      <footer className="border-t border-[rgb(var(--border))] py-6 text-center text-xs text-[rgb(var(--muted-foreground))]">
+        BuyShield AI · Phân tích bởi AI, không phải lời khuyên pháp lý
+      </footer>
     </main>
   );
 }

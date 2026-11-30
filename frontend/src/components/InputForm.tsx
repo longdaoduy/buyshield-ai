@@ -2,10 +2,7 @@
 
 /**
  * InputForm — ô nhập link hoặc paste đoạn chat
- *
- * TODO (Người 1 — Task 2):
- *  - Hoàn thiện loading state animation
- *  - Thêm nút "Thử ví dụ" với 3 input mẫu (Task 7)
+ * Design: Trust Navy, clean minimal, Lexend font
  */
 
 import { useState } from "react";
@@ -13,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { detectInputType, INPUT_TYPE_LABELS, type InputType } from "@/lib/api";
 
-// 3 ví dụ mẫu để ban giám khảo dùng thử nhanh
 const EXAMPLES = [
   {
     label: "Chat lừa đảo",
@@ -32,12 +28,13 @@ Người bán: Dạ còn ạ, anh đặt hàng trên app nhé để có bảo h�
   },
 ];
 
-const INPUT_TYPE_COLORS: Record<InputType, string> = {
-  link_shopee: "bg-orange-100 text-orange-700 border-orange-200",
-  link_tiktok: "bg-pink-100 text-pink-700 border-pink-200",
-  link_facebook: "bg-blue-100 text-blue-700 border-blue-200",
-  chat_text: "bg-purple-100 text-purple-700 border-purple-200",
-  unknown: "bg-gray-100 text-gray-600 border-gray-200",
+// Badge màu theo platform
+const BADGE_STYLE: Record<InputType, string> = {
+  link_shopee: "bg-orange-50 text-orange-700 border-orange-200",
+  link_tiktok: "bg-pink-50   text-pink-700   border-pink-200",
+  link_facebook: "bg-blue-50   text-blue-700   border-blue-200",
+  chat_text: "bg-violet-50 text-violet-700 border-violet-200",
+  unknown: "bg-slate-50  text-slate-600  border-slate-200",
 };
 
 interface InputFormProps {
@@ -51,63 +48,74 @@ export function InputForm({ onSubmit, isLoading }: InputFormProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (value.trim() && !isLoading) {
-      onSubmit(value.trim());
-    }
+    if (value.trim() && !isLoading) onSubmit(value.trim());
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
+      {/* Label */}
+      <label htmlFor="bs-input" className="block text-sm font-semibold font-['Lexend'] text-[rgb(var(--foreground))]">
+        Link sản phẩm hoặc đoạn chat
+      </label>
+
+      {/* Textarea wrapper */}
       <div className="relative">
         <Textarea
+          id="bs-input"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={
-            "Dán vào đây:\n• Link sản phẩm Shopee, TikTok Shop, hoặc Facebook\n• Đoạn hội thoại với người bán"
-          }
-          className="min-h-[140px] resize-none text-sm leading-relaxed"
+          placeholder={"Dán vào đây:\n• Link sản phẩm Shopee, TikTok Shop, Facebook\n• Đoạn hội thoại với người bán"}
+          className="min-h-[120px] resize-none rounded-xl border-[rgb(var(--border))] bg-[rgb(var(--background))] pb-10 text-sm leading-relaxed focus-visible:border-[rgb(var(--secondary))] focus-visible:ring-[rgb(var(--secondary))]/30"
           disabled={isLoading}
+          aria-describedby="bs-input-hint"
         />
+
+        {/* Input type badge — absolute bottom-right */}
         {inputType && (
-          <div className="absolute bottom-3 right-3">
-            <span
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${INPUT_TYPE_COLORS[inputType]}`}
-            >
+          <div className="pointer-events-none absolute bottom-3 right-3">
+            <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${BADGE_STYLE[inputType]}`}>
               {INPUT_TYPE_LABELS[inputType]}
             </span>
           </div>
         )}
       </div>
 
-      {/* Nút ví dụ nhanh */}
-      <div className="flex flex-wrap gap-2">
-        <span className="text-xs text-muted-foreground self-center">Thử ví dụ:</span>
+      {/* Quick examples */}
+      <div id="bs-input-hint" className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-[rgb(var(--muted-foreground))]">Thử ví dụ:</span>
         {EXAMPLES.map((ex) => (
           <button
             key={ex.label}
             type="button"
             onClick={() => setValue(ex.input)}
-            className="text-xs px-3 py-1 rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground hover:border-primary hover:text-primary transition-colors"
             disabled={isLoading}
+            className="rounded-full border border-dashed border-[rgb(var(--border))] px-3 py-1 text-xs text-[rgb(var(--muted-foreground))] transition-colors hover:border-[rgb(var(--secondary))] hover:text-[rgb(var(--secondary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--ring))] disabled:pointer-events-none disabled:opacity-50"
           >
             {ex.label}
           </button>
         ))}
       </div>
 
+      {/* Submit */}
       <Button
         type="submit"
         disabled={!value.trim() || isLoading}
-        className="w-full"
         size="lg"
+        className="w-full rounded-xl bg-[rgb(var(--primary))] font-['Lexend'] font-semibold tracking-tight hover:bg-[rgb(var(--secondary))] focus-visible:ring-[rgb(var(--ring))]"
       >
         {isLoading ? (
           <span className="flex items-center gap-2">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" />
             Đang phân tích...
           </span>
         ) : (
-          "Kiểm tra ngay"
+          <span className="flex items-center gap-2">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
+              <path d="M12 2L4 6v6c0 5.25 3.5 10.15 8 11 4.5-.85 8-5.75 8-11V6L12 2z" strokeLinejoin="round" />
+              <path d="M9 12l2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Kiểm tra ngay
+          </span>
         )}
       </Button>
     </form>
