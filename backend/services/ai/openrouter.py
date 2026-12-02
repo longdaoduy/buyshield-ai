@@ -2,16 +2,19 @@
 AI analysis engine — phân tích lừa đảo cọc hàng.
 
 Pipeline:
-  1. nvidia/nemotron-3.5-super-vl (Decisions API) → AI phân tích risk signals (deposit, urgency, trust score...)
+  1. typesafe/jev-1.14 (Decisions API) → AI phân tích risk signals (deposit, urgency, trust score...)
   2. Template engine → tạo explanation tự nhiên từ risk signals
 """
 import os
 import json
+import logging
 import requests
 from models.schemas import AnalysisResult, InputType, RiskLevel, ShopProfile
 
+logger = logging.getLogger(__name__)
+
 OPENROUTER_DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
-DECISIONS_MODEL = "nvidia/nemotron-3.5-super-vl:free"
+DECISIONS_MODEL = "typesafe/jev-1.14"
 
 HEADERS = {
     "Content-Type": "application/json",
@@ -252,7 +255,7 @@ async def analyze_with_gemini(
 ) -> AnalysisResult:
     """
     Pipeline:
-      1. Decisions API (pplx-decider) → AI structured risk analysis
+      1. Decisions API (typesafe/jev-1.14) → AI structured risk analysis
       2. Template → natural Vietnamese explanation from AI signals
     """
     try:
@@ -263,5 +266,6 @@ async def analyze_with_gemini(
         )
         answers = _call_decisions_api(state)
         return _answers_to_result(answers, shop_profile, raw_input)
-    except Exception:
+    except Exception as e:
+        logger.error("Decisions API error: %s", e, exc_info=True)
         return _FALLBACK
