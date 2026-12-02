@@ -1,102 +1,361 @@
-# BuyShield AI
+# 🛡️ BuyShield AI
 
-Trợ lý AI chống lừa đảo cọc hàng khi mua sắm online (Shopee, TikTok Shop, Facebook).
+> **AI-powered fraud detection for online shopping deposits**
 
-Người dùng dán link sản phẩm hoặc đoạn hội thoại với người bán → AI phân tích và trả về **điểm rủi ro (0–100)** + danh sách dấu hiệu lừa đảo + khuyến nghị hành động, **trước khi** người dùng chuyển cọc.
+Detect scam signals in 10 seconds - Before you transfer money.
 
-## Chủ đề
+[![Live Demo](https://img.shields.io/badge/🌐_Live_Demo-buyshield--ai.vercel.app-blue?style=for-the-badge)](https://buyshield-ai.vercel.app)
+[![Backend API](https://img.shields.io/badge/⚡_API-Railway-purple?style=for-the-badge)](https://buyshield-ai-production.up.railway.app/ping)
 
-- **Chống lừa đảo** (chính)
-- **An ninh mạng** (phụ)
+---
 
-## Cấu trúc repo
+## 🎯 Problem
+
+Thousands of Vietnamese shoppers lose money every year to deposit scams on e-commerce platforms:
+- 💸 **Upfront deposits**: "Transfer $20 within 15 minutes to hold the item"
+- ⏰ **Time pressure**: "Only 1 left, 3 others are asking"
+- 🔗 **Off-platform push**: "Transfer directly via Zalo for faster processing"
+
+Users lack a **fast verification tool** before making payment decisions.
+
+---
+
+## ✨ Solution: BuyShield AI
+
+**Paste product link or chat conversation → AI analyzes instantly → Get results in 10 seconds**
+
+### Core Features:
+✅ **Multi-platform analysis**: Shopee, TikTok Shop, Facebook  
+✅ **Chat analysis**: Paste text or upload screenshot images  
+✅ **Detect 5+ scam signals**: Deposit requests, urgency tactics, off-platform push...  
+✅ **Trust score 0-100**: Easy to understand with clear recommendations  
+✅ **Analysis history**: Review past checks  
+✅ **Free, no signup required**
+
+---
+
+## 🚀 Try it Now
+
+### 🌐 Live Deployment:
+- **Frontend**: [https://buyshield-ai.vercel.app](https://buyshield-ai.vercel.app)
+- **Backend API**: [https://buyshield-ai-production.up.railway.app](https://buyshield-ai-production.up.railway.app/ping)
+
+### 📖 Quick Start (3 steps):
+1. **Open web** → Paste product link or chat with seller
+2. **Click Submit** → AI analyzes in 5-10 seconds
+3. **View results** → Trust score + Red flags + Action recommendations
+
+---
+
+## 🏗️ Architecture & Tech Stack
+
+### Tech Stack:
+| Component | Technology |
+|-----------|------------|
+| **Frontend** | Next.js 14, TypeScript, Tailwind CSS, shadcn/ui |
+| **Backend** | Python FastAPI, Playwright (scraping) |
+| **AI Engine** | Google Gemini 1.5 Flash + OpenRouter Decisions API |
+| **Database** | Supabase (PostgreSQL) |
+| **Deployment** | Vercel (FE) + Railway (BE) |
+
+### Unique AI Pipeline:
+
+```
+┌─────────────┐
+│ User Input  │
+└──────┬──────┘
+       │
+       ├─────────┐
+       │         │
+   ┌───▼────┐  ┌▼─────────┐
+   │ Link   │  │ Chat/Img │
+   └───┬────┘  └┬─────────┘
+       │        │
+   ┌───▼────────▼────┐
+   │  Playwright     │
+   │  Scraper / OCR  │
+   └────────┬────────┘
+            │
+   ┌────────▼────────────┐
+   │  Shop Profile Data  │
+   └────────┬────────────┘
+            │
+   ┌────────▼─────────────────┐
+   │   Decisions API          │
+   │   (Structured Reasoning) │
+   └────────┬─────────────────┘
+            │
+   ┌────────▼──────────────────┐
+   │  Risk Signals             │
+   │  deposit, urgency, trust  │
+   └────────┬──────────────────┘
+            │
+   ┌────────▼─────────────────┐
+   │  Template Engine         │
+   │  (Natural Explanation)   │
+   └────────┬─────────────────┘
+            │
+   ┌────────▼─────────────────┐
+   │  Result                  │
+   │  Score + Flags + Advice  │
+   └────────┬─────────────────┘
+            │
+       ┌────▼──────┐
+       │ Supabase  │
+       │ History   │
+       └───────────┘
+```
+
+**Key Strengths**:
+- **Decisions API (pplx-decider)**: Structured analysis returning clear risk signals
+- **Score Alignment Logic**: Ensures score and risk level always match (DANGER: 0-39, WARNING: 40-69, SAFE: 70-100)
+- **Multi-platform Scraping**: Real-time data extraction from Shopee, TikTok, Facebook
+- **Vision AI**: Extract text from chat screenshots for analysis
+
+---
+
+## 📂 Project Structure
 
 ```
 buyshield-ai/
-├── frontend/     # Next.js (App Router, TypeScript, Tailwind, shadcn/ui) — deploy Vercel
-├──── backend/    # FastAPI (Python) — deploy Railway
+├── frontend/          # Next.js App Router
+│   ├── src/
+│   │   ├── app/      # Pages: home, history
+│   │   ├── components/  # UI components
+│   │   └── lib/      # API client, utilities
+│   └── package.json
+├── backend/           # FastAPI
+│   ├── routers/      # API endpoints
+│   ├── services/     # Scraper, AI, database
+│   ├── models/       # Pydantic schemas
+│   └── requirements.txt
 └── README.md
 ```
 
-## Tech stack
+---
 
-| Thành phần | Công nghệ |
-|---|---|
-| Frontend | Next.js 14, TypeScript, Tailwind CSS, shadcn/ui |
-| Backend | Python FastAPI, Playwright |
-| AI | Google Gemini 1.5 Flash (free tier) |
-| Database | Supabase (PostgreSQL) |
-| Deploy | Vercel (frontend), Railway (backend) |
+## 💻 Run Locally
 
-## Cách chạy local
+### Prerequisites:
+- Node.js 18+
+- Python 3.11+
+- API Keys: Google Gemini, OpenRouter, Supabase
 
-### Backend (port 8000)
-
+### Backend (port 8000):
 ```bash
 cd backend
 python -m venv .venv
 .venv\Scripts\activate        # Windows
+# source .venv/bin/activate   # Mac/Linux
 pip install -r requirements.txt
-copy .env.example .env        # điền GEMINI_API_KEY
+
+# Create .env from .env.example and fill in API keys
+copy .env.example .env        # Windows
+# cp .env.example .env        # Mac/Linux
+
 uvicorn main:app --reload
 ```
 
-Kiểm tra: mở http://localhost:8000/ping
+Check: [http://localhost:8000/ping](http://localhost:8000/ping)
 
-### Frontend (port 3000)
-
+### Frontend (port 3000):
 ```bash
 cd frontend
 npm install
-copy .env.local.example .env.local   # điền NEXT_PUBLIC_API_URL=http://localhost:8000
+
+# Create .env.local
+copy .env.local.example .env.local  # Windows
+# cp .env.local.example .env.local  # Mac/Linux
+
+# Edit NEXT_PUBLIC_API_URL=http://localhost:8000
 npm run dev
 ```
 
-Mở http://localhost:3000
+Open: [http://localhost:3000](http://localhost:3000)
 
-## Biến môi trường
+---
 
-### `backend/.env`
+## 🔑 Environment Variables
 
-```
-GEMINI_API_KEY=<lấy từ https://aistudio.google.com/apikey>
-SUPABASE_URL=<từ Supabase project>
-SUPABASE_KEY=<service key>
-```
-
-### `frontend/.env.local`
-
-```
-NEXT_PUBLIC_API_URL=http://localhost:8000   # local
-NEXT_PUBLIC_API_URL=<URL Railway>           # production
+### Backend `.env`:
+```env
+GEMINI_API_KEY=<your-key-from-https://aistudio.google.com/apikey>
+OPENROUTER_API_KEY=<your-key-from-https://openrouter.ai>
+SUPABASE_URL=<your-supabase-project-url>
+SUPABASE_KEY=<your-supabase-service-key>
 ```
 
-## API endpoints
+### Frontend `.env.local`:
+```env
+# Local development
+NEXT_PUBLIC_API_URL=http://localhost:8000
 
-| Method | Path | Mô tả |
-|---|---|---|
-| GET | `/ping` | Health check |
-| POST | `/analyze` | Phân tích link/chat — body: `{ "input": "..." }` |
-| GET | `/history` | Lịch sử phân tích (Supabase) |
+# Production
+NEXT_PUBLIC_API_URL=https://buyshield-ai-production.up.railway.app
+```
 
-## Phân chia task
+---
 
-| Task | Người 1 (Frontend) | Người 2 (Backend) | Người 3 (AI) |
-|---|---|---|---|
-| Task 0: Scaffold | ✅ Done | Review | Review |
-| Task 1: Deploy infra | Vercel | Railway + Supabase | — |
-| Task 2: UI nhập liệu | ✅ | — | — |
-| Task 3: Shopee scraper | — | ✅ | — |
-| Task 4: Gemini engine | — | — | ✅ |
-| Task 5: Pipeline E2E | UI kết quả | — | ✅ Lead |
-| Task 6: TikTok + FB | — | ✅ | — |
-| Task 7: Polish | UI polish | BE stability | Slide + video |
+## 📡 API Endpoints
 
-Xem implementation plan đầy đủ trong `docs/PLAN.md`.
+| Method | Path | Description | Body |
+|--------|------|-------------|------|
+| GET | `/ping` | Health check | - |
+| POST | `/analyze` | Analyze link/chat | `{"input": "..."}` |
+| POST | `/analyze-image` | Analyze screenshot images | `multipart/form-data` with 1-5 images |
+| GET | `/history` | Analysis history | Query param: `?limit=20` |
 
-## Tài sản có sẵn / mã nguồn mở / công cụ AI đã dùng
+### Example Request:
+```bash
+curl -X POST https://buyshield-ai-production.up.railway.app/analyze \
+  -H "Content-Type: application/json" \
+  -d '{"input": "https://shopee.vn/product/123456"}'
+```
 
-- Next.js, Tailwind CSS, shadcn/ui — MIT
-- FastAPI, Playwright — open source
-- Google Gemini API — AI engine
-- Supabase — database
+### Example Response:
+```json
+{
+  "input_type": "link_shopee",
+  "result": {
+    "score": 85,
+    "risk_level": "safe",
+    "red_flags": [],
+    "explanation": "Shop is verified with high ratings and many orders. Safe to purchase.",
+    "recommendation": "You can proceed with purchase through the platform for buyer protection",
+    "shop_profile": {
+      "shop_name": "Example Shop",
+      "rating": 4.8,
+      "rating_count": 2000,
+      "is_verified": true
+    }
+  }
+}
+```
+
+---
+
+## 🧪 Testing
+
+### Backend Tests:
+```bash
+cd backend
+pytest tests/
+```
+
+### Manual Testing:
+1. Test trusted Shopee shop link → expect score 70-100
+2. Test chat with deposit request → expect score 0-39, red flags
+3. Test screenshot upload → expect OCR + correct analysis
+4. Test rate limiting → 10+ consecutive requests → expect 429 error
+
+---
+
+## 📦 Open Source & AI Tools Used
+
+### Frameworks & Libraries (Open Source):
+- **Next.js 14** (MIT) - React framework
+- **FastAPI** (MIT) - Python web framework  
+- **Tailwind CSS** (MIT) - Utility-first CSS
+- **shadcn/ui** (MIT) - Headless UI components
+- **Playwright** (Apache 2.0) - Browser automation
+- **Supabase Client** (MIT) - Database client library
+
+### AI Services (API-based):
+- **Google Gemini 1.5 Flash** - Vision AI for OCR + text understanding
+- **OpenRouter Decisions API** (pplx-decider-v1.3) - Structured reasoning engine for fraud detection
+
+### Deployment & Infrastructure:
+- **Vercel** - Frontend hosting (free tier)
+- **Railway** - Backend hosting + PostgreSQL
+- **Supabase** - Managed PostgreSQL database
+
+### Design & Icons:
+- **Heroicons** (MIT) - Icon library
+- **Google Fonts** - Lexend, Inter typography
+
+### Development Tools:
+- **TypeScript** (Apache 2.0)
+- **Python 3.11**
+- **Git** - Version control
+
+**Note**: All code written by the team, no pre-built templates used. AI assistants (GitHub Copilot, ChatGPT) used for code writing support, debugging, and optimization.
+
+---
+
+## 🎓 Use Cases
+
+### 1. Detect Scam Chat:
+**Input**:
+```
+Seller: Hi! This product is very hot, only 1 left.
+3 people are asking about it right now.
+You need to deposit $20 within 15 minutes to hold it.
+Transfer directly to my account via Momo for faster processing, don't go through the app.
+```
+
+**Output**: 
+- 🔴 Score: **18/100** - DANGER
+- Red flags: 
+  - Off-platform deposit request
+  - 15-minute time pressure
+  - Push to external payment (Momo)
+  - Artificial scarcity
+
+### 2. Verify Shopee Shop:
+**Input**: `https://shopee.vn/shop/123456789`
+
+**Output**:
+- 🟢 Score: **92/100** - SAFE
+- Shop info:
+  - Verified ✓
+  - Rating 4.8/5 (2000+ reviews)
+  - Shop age: 500+ days
+  - Sold: 5000+ orders
+
+---
+
+## 🤝 Contributing
+
+This project is currently in competition phase. After completion, we'll open source it for community contributions.
+
+**Future Roadmap**:
+- [ ] Support Lazada, Sendo platforms
+- [ ] Chrome Extension for instant product page checks
+- [ ] Public API for third-party integration
+- [ ] Mobile app (React Native)
+- [ ] Report scammers to authorities
+
+---
+
+## 📄 License
+
+MIT License - See [LICENSE](LICENSE) file for details.
+
+---
+
+## 👥 Team
+
+Built for [Competition Name] by [Team Name].
+
+**Contact**: [Email or GitHub]
+
+---
+
+## 🙏 Acknowledgments
+
+- Google Gemini team for free AI API access
+- OpenRouter for Decisions API
+- Supabase team for database infrastructure
+- shadcn/ui for excellent component library
+
+---
+
+<div align="center">
+
+**🛡️ BuyShield AI - Shop Smarter, Shop Safer**
+
+[🌐 Try Now](https://buyshield-ai.vercel.app) • [📖 Docs](#) • [🐛 Report Bug](#) • [💡 Request Feature](#)
+
+Made with ❤️ in Vietnam
+
+</div>
