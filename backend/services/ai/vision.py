@@ -1,82 +1,40 @@
 """
-Vision service — phân tích ảnh screenshot chat bằng NVIDIA Nemotron 3.5 Super VL.
+Vision service — đọc ảnh screenshot chat bằng NVIDIA Nemotron 3.5 Super VL.
 
-Dùng OpenRouter API với model nvidia/nemotron-3.5-super-vl:free.
-Model vision mạnh cho OCR và phân tích nội dung chat.
+Nhiệm vụ duy nhất: OCR + mô tả tự nhiên những gì thấy trong ảnh.
+Việc đánh giá rủi ro do Decisions API (openrouter.py) xử lý tiếp theo.
 """
 import os
-import json
+import logging
 import requests
+
+logger = logging.getLogger(__name__)
 
 OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
 VISION_MODEL = "nvidia/nemotron-3.5-super-vl:free"
 
-# Prompt cho NVIDIA Nemotron để phân tích ảnh chat
-VISION_PROMPT = """You are a fraud detection expert for Vietnamese e-commerce.
+VISION_PROMPT = """Bạn là chuyên gia phân tích ảnh cho hệ thống chống lừa đảo thương mại điện tử tại Việt Nam.
 
-Analyze this chat screenshot image and extract the following information in JSON format:
+Hãy xem ảnh này và thực hiện 2 việc:
 
-1. is_chat_screenshot: true/false - Is this a chat conversation screenshot?
-2. chat_content: string - Full extracted text from the chat (Vietnamese language preserved)
-3. has_deposit_request: true/false - Does seller ask for deposit/advance payment outside platform?
-4. has_urgency_pressure: true/false - Does seller use urgency tactics (limited time, only 1 left, etc.)?
-5. has_off_platform_push: true/false - Does seller push to Zalo/Messenger/direct transfer?
-6. risk_level: "safe"/"warning"/"danger" - Overall fraud risk assessment
-7. trust_score: 0-100 - Seller trustworthiness score
+1. Xác định đây có phải ảnh chụp màn hình đoạn hội thoại (chat) giữa người mua và người bán không.
+   - Nếu KHÔNG phải: chỉ trả lời đúng một dòng: "KHÔNG_PHẢI_CHAT"
+   - Nếu CÓ: tiếp tục bước 2.
 
-Look for Vietnamese keywords:
-- Deposit: đặt cọc, cọc tiền, chuyển khoản trước, thanh toán trước
-- Urgency: chỉ còn, đang có người khác hỏi, quyết định trong X phút, flash sale
-- Off-platform: chat qua Zalo, nhắn Messenger, chuyển thẳng, không qua app
+2. Mô tả lại toàn bộ nội dung ảnh theo cấu trúc sau (viết tự nhiên bằng tiếng Việt):
 
-Return ONLY valid JSON, no extra text:
-```json
-{
-  "is_chat_screenshot": true,
-  "chat_content": "extracted chat text here...",
-  "has_deposit_request": false,
-  "has_urgency_pressure": false,
-  "has_off_platform_push": false,
-  "risk_level": "safe",
-  "trust_score": 85
-}
-```
+**Nội dung hội thoại:**
+[Chép lại toàn bộ tin nhắn trong ảnh, giữ nguyên ngôn ngữ và thứ tự]
 
-If not a chat screenshot, return:
-```json
-{"is_chat_screenshot": false}
-```
-"""
+**Nhận xét:**
+[Mô tả những điều bất thường bạn quan sát được — ví dụ: người bán có yêu cầu chuyển tiền không, có tạo áp lực thời gian không, có đề nghị chuyển sang Zalo/Messenger không, có link lạ không, giọng điệu có khẩn cấp hay đáng ngờ không. Mô tả cụ thể những gì thấy, không phán xét.]
+
+Chỉ mô tả những gì thực sự thấy trong ảnh. Nếu không thấy rõ một chi tiết nào đó thì bỏ qua, đừng bịa."""
 
 
-def analyze_image_with_nemotron(
-    image_base64: str,
-    mime_type: str = "image/jpeg",
-) -> dict:
-    """
-    Gọi NVIDIA Nemotron 3.5 Super VL qua OpenRouter.
-    Trả về parsed JSON từ response.
-    """
+def _call_vision_model(image_base64: str, mime_type: str) -> str:
+    """Gọi Nemotron, trả về text mô tả thuần túy từ model."""
     api_key = os.environ.get("OPENROUTER_API_KEY", "")
-
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {
-                    "type": "text",
-                    "text": VISION_PROMPT,
-                },
-                {
-                    "type": "image_url",
-                    "image_url": {
-                        "url": f"data:{mime_type};base64,{image_base64}",
-                    },
-                },
-            ],
-        }
-    ]
-
     response = requests.post(
         url=OPENROUTER_CHAT_URL,
         headers={
@@ -87,65 +45,41 @@ def analyze_image_with_nemotron(
         },
         json={
             "model": VISION_MODEL,
-            "messages": messages,
-            "temperature": 0.1,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": VISION_PROMPT},
+                        {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_base64}"}},
+                    ],
+                }
+            ],
+            "temperature": 0.2,
         },
-        timeout=30,
+        timeout=45,
     )
     response.raise_for_status()
-    
-    # Parse response
-    result = response.json()
-    content = result.get("choices", [{}])[0].get("message", {}).get("content", "{}")
-    
-    # Extract JSON from markdown code block if present
-    if "```json" in content:
-        content = content.split("```json")[1].split("```")[0].strip()
-    elif "```" in content:
-        content = content.split("```")[1].split("```")[0].strip()
-    
-    try:
-        return json.loads(content)
-    except json.JSONDecodeError:
-        # Fallback if parsing fails
-        return {
-            "is_chat_screenshot": False,
-            "error": "Failed to parse vision model response"
-        }
+    return response.json().get("choices", [{}])[0].get("message", {}).get("content", "").strip()
 
 
 def extract_text_from_image(image_base64: str, mime_type: str = "image/jpeg") -> str:
     """
-    Wrapper tương thích với code cũ.
-    Phân tích ảnh bằng NVIDIA Nemotron, trả về chuỗi mô tả kết quả
-    để đưa vào pipeline analyze_with_gemini.
+    Phân tích ảnh bằng Nemotron, trả về mô tả tự nhiên để đưa vào Decisions API.
+    Trả về "KHÔNG_PHẢI_CHAT" nếu ảnh không phải đoạn hội thoại.
     """
-    result = analyze_image_with_nemotron(image_base64, mime_type)
-
-    # Nếu không phải chat screenshot
-    if not result.get("is_chat_screenshot", False):
+    try:
+        description = _call_vision_model(image_base64, mime_type)
+    except Exception as e:
+        logger.error("Vision model error: %s", e, exc_info=True)
         return "KHÔNG_PHẢI_CHAT"
 
-    # Tổng hợp kết quả thành text mô tả để Decisions AI phân tích tiếp
-    lines = ["[Phân tích từ ảnh screenshot chat - NVIDIA Nemotron 3.5 Super VL]"]
-    
-    # Add extracted chat content first
-    chat_content = result.get("chat_content", "")
-    if chat_content:
-        lines.append(f"\nNội dung chat:\n{chat_content}\n")
+    if not description:
+        return "KHÔNG_PHẢI_CHAT"
 
-    # Add detected red flags — dùng câu khẳng định mạnh để Decisions API nhận tín hiệu rõ
-    if result.get("has_deposit_request", False):
-        lines.append("- CẢNH BÁO: Người bán YÊU CẦU ĐẶT CỌC hoặc CHUYỂN KHOẢN trước khi giao hàng, ngoài nền tảng.")
-    if result.get("has_urgency_pressure", False):
-        lines.append("- CẢNH BÁO: Người bán SỬ DỤNG ÁP LỰC thời gian, khan hiếm giả tạo để thúc ép người mua quyết định ngay.")
-    if result.get("has_off_platform_push", False):
-        lines.append("- CẢNH BÁO: Người bán ĐẨY CUỘC TRÒ CHUYỆN ra ngoài nền tảng (Zalo, Messenger, chuyển khoản thẳng).")
+    # Model trả lời không phải chat
+    first_line = description.splitlines()[0].strip()
+    if "KHÔNG_PHẢI_CHAT" in first_line or len(description) < 30:
+        return "KHÔNG_PHẢI_CHAT"
 
-    risk = result.get("risk_level", "warning")
-    trust = result.get("trust_score", 50)
-
-    lines.append(f"- Mức độ rủi ro từ vision model: {risk}")
-    lines.append(f"- Điểm tin cậy người bán từ vision: {trust}/100")
-
-    return "\n".join(lines)
+    # Trả về mô tả tự nhiên — Decisions API sẽ tự đánh giá rủi ro từ đây
+    return f"[Mô tả từ ảnh screenshot - NVIDIA Nemotron]\n\n{description}"
