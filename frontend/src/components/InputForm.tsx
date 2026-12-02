@@ -176,6 +176,7 @@ export function InputForm({ onSubmit, isLoading, onReset }: InputFormProps) {
         <div className="flex flex-wrap gap-2 p-2 rounded-lg bg-[hsl(var(--muted))]">
           {imagePreviews.map((preview, index) => (
             <div key={index} className="relative group">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={preview}
                 alt={`Preview ${index + 1}`}

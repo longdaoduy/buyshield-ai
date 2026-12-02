@@ -130,12 +130,6 @@ function Section({ title, icon, children, className = "" }: {
 }
 
 // ── Icons (inline SVG) ───────────────────────────────────────────────────────
-const IconAlert = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
-    <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" strokeLinejoin="round" />
-    <path d="M12 9v4m0 4h.01" strokeLinecap="round" />
-  </svg>
-);
 const IconInfo = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
     <circle cx="12" cy="12" r="9" /><path d="M12 16v-4m0-4h.01" strokeLinecap="round" />
