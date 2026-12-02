@@ -17,6 +17,31 @@ class RiskLevel(str, Enum):
     DANGER = "danger"      # score 0–39
 
 
+class Severity(str, Enum):
+    LOW = "THAP"
+    MEDIUM = "TRUNG_BINH"
+    HIGH = "CAO"
+
+
+class RedFlagDetail(BaseModel):
+    """Một dấu hiệu nguy hiểm có bằng chứng và giải thích"""
+    tieu_chi: str                   # Tên tiêu chí, e.g. "Chuyển hướng giao dịch"
+    muc_do_nghiem_trong: Severity   # THAP | TRUNG_BINH | CAO
+    bang_chung: str                 # Bằng chứng cụ thể trích từ input
+    giai_thich: str                 # Giải thích tại sao đây là dấu hiệu nguy hiểm
+
+
+class DetailedAnalysis(BaseModel):
+    """Phân tích chi tiết theo khung cấu trúc"""
+    loai_du_lieu: str                       # Loại input: ANH_HOI_THOAI | LINK_SAN_TMDT | LINK_MXH | DOAN_CHAT
+    loai_hinh_nghi_ngo: str                 # Tên loại lừa đảo, e.g. "Giả mạo nhân viên sàn"
+    tom_tat: str                            # Tóm tắt 1-2 câu
+    dau_hieu: list[RedFlagDetail]           # Danh sách dấu hiệu có bằng chứng
+    tam_ly_thao_tung: list[str]             # Các chiêu tâm lý bị dùng
+    nen_lam: list[str]                      # Hành động nên làm
+    tuyet_doi_tranh: list[str]              # Hành động tuyệt đối tránh
+
+
 class ShopProfile(BaseModel):
     """Dữ liệu shop sau khi scrape, normalize từ mọi nền tảng"""
     platform: str
@@ -63,6 +88,7 @@ class AnalysisResult(BaseModel):
     explanation: str
     recommendation: str
     shop_profile: Optional[ShopProfile] = None
+    detailed: Optional[DetailedAnalysis] = None   # Khung phân tích chi tiết
 
 
 class AnalyzeResponse(BaseModel):

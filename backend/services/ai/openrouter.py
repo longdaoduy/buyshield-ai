@@ -2,14 +2,17 @@
 AI analysis engine — phân tích lừa đảo cọc hàng.
 
 Pipeline:
-  1. typesafe/jev-1.14 (Decisions API) → AI phân tích risk signals (deposit, urgency, trust score...)
-  2. Template engine → tạo explanation tự nhiên từ risk signals
+  1. typesafe/jev-1.14 (Decisions API) → AI phân tích risk signals
+  2. Template engine → build DetailedAnalysis có cấu trúc từ AI signals
 """
 import os
 import json
 import logging
+from models.schemas import (
+    AnalysisResult, DetailedAnalysis, RedFlagDetail,
+    InputType, RiskLevel, Severity, ShopProfile,
+)
 import requests
-from models.schemas import AnalysisResult, InputType, RiskLevel, ShopProfile
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +26,7 @@ HEADERS = {
 }
 
 
-# ── Decisions API ────────────────────────────────────────────────────────────
+# ── Decisions API questions ──────────────────────────────────────────────────
 
 SCAM_QUESTIONS = {
     "has_deposit_request": {
@@ -60,11 +63,34 @@ SCAM_QUESTIONS = {
             "false": "No off-platform push detected",
         },
     },
+    "has_impersonation": {
+        "type": "noul",
+        "instructions": (
+            "Does the content suggest the seller is impersonating platform staff, "
+            "customer support, or a well-known brand? "
+            "E.g. claiming to be Shopee support, using official-looking logos, "
+            "asking to cancel order and re-order through them for a 'discount'."
+        ),
+        "criteria": {
+            "true": "Yes, impersonation or brand spoofing detected",
+            "false": "No impersonation detected",
+        },
+    },
+    "has_phishing_link": {
+        "type": "noul",
+        "instructions": (
+            "Does the content contain suspicious links, fake domains, or URLs "
+            "that mimic official platforms? E.g. shopee-khuyenmai.xyz, "
+            "links sent via chat asking user to click for discount or verify account."
+        ),
+        "criteria": {
+            "true": "Yes, phishing link or fake domain detected",
+            "false": "No phishing link detected",
+        },
+    },
     "risk_category": {
         "type": "choice",
-        "instructions": (
-            "Based on all the information provided, what is the overall fraud risk level?"
-        ),
+        "instructions": "Based on all the information provided, what is the overall fraud risk level?",
         "criteria": {
             "safe": "Low risk — seller appears legitimate, no red flags",
             "warning": "Medium risk — some suspicious signs, buyer should be cautious",
@@ -79,8 +105,25 @@ SCAM_QUESTIONS = {
         ),
         "criteria": ["Completely untrustworthy (scam)", "Somewhat suspicious", "Trustworthy"],
     },
+    "scam_type": {
+        "type": "choice",
+        "instructions": (
+            "What is the most likely type of fraud or scam pattern detected? "
+            "Choose the best match based on the content."
+        ),
+        "criteria": {
+            "deposit_scam": "Lừa đảo cọc hàng — yêu cầu chuyển tiền trước khi nhận hàng",
+            "impersonation": "Giả mạo nhân viên sàn / thương hiệu để lấy tiền hoặc thông tin",
+            "off_platform": "Dẫn dụ ra ngoài nền tảng để giao dịch không được bảo vệ",
+            "phishing": "Lừa đảo đường link / website giả mạo để lấy thông tin cá nhân",
+            "fake_shop": "Shop giả mạo — mới tạo, không có lịch sử, hàng không thật",
+            "none": "Không phát hiện dấu hiệu lừa đảo rõ ràng",
+        },
+    },
 }
 
+
+# ── State builders ───────────────────────────────────────────────────────────
 
 def _build_state_from_chat(chat_text: str) -> list:
     return [
@@ -130,53 +173,231 @@ def _call_decisions_api(state: list) -> dict:
     return response.json().get("answers", {})
 
 
-# ── Main pipeline ────────────────────────────────────────────────────────────
+# ── Detailed analysis builder ────────────────────────────────────────────────
 
-def _build_explanation(
-    risk_level: RiskLevel,
-    red_flags: list[str],
+_SCAM_TYPE_LABELS = {
+    "deposit_scam": "Lừa đảo cọc hàng / Yêu cầu chuyển tiền trước",
+    "impersonation": "Giả mạo nhân viên sàn hoặc thương hiệu",
+    "off_platform": "Dẫn dụ giao dịch ngoài nền tảng",
+    "phishing": "Đường link / website giả mạo",
+    "fake_shop": "Shop giả mạo không có lịch sử",
+    "none": "Không phát hiện lừa đảo rõ ràng",
+}
+
+_PSYCHOLOGY_BY_SCAM = {
+    "deposit_scam": [
+        "Tạo cảm giác khan hiếm (chỉ còn 1 sản phẩm)",
+        "Tạo áp lực thời gian để hạn chế suy nghĩ",
+    ],
+    "impersonation": [
+        "Lợi dụng lòng tin vào thương hiệu lớn",
+        "Tạo cảm giác uy tín giả tạo qua logo / ngôn ngữ chính thức",
+    ],
+    "off_platform": [
+        "Hứa hẹn ưu đãi, giảm giá nếu giao dịch ngoài app",
+        "Tạo cảm giác thân thiện để giảm cảnh giác",
+    ],
+    "phishing": [
+        "Tạo trang web giả giống thật để đánh lừa thị giác",
+        "Đánh vào sự tò mò hoặc lòng tham (trúng thưởng, hoàn tiền)",
+    ],
+    "fake_shop": [
+        "Rating ảo, đánh giá giả để tạo tin tưởng",
+        "Giá quá rẻ so với thị trường để thu hút người mua",
+    ],
+    "none": [],
+}
+
+_ACTIONS_BY_RISK = {
+    RiskLevel.DANGER: {
+        "nen_lam": [
+            "Dừng ngay mọi giao dịch với người bán này.",
+            "Chặn và báo cáo tài khoản trong ứng dụng.",
+            "Chỉ mua hàng và thanh toán trực tiếp trên nền tảng chính thức.",
+        ],
+        "tuyet_doi_tranh": [
+            "Không chuyển khoản hay đặt cọc trước khi nhận hàng qua nền tảng.",
+            "Không nhắn tin hay giao dịch ngoài ứng dụng (Zalo, Messenger, Telegram).",
+            "Không nhấn vào đường link lạ được gửi trong tin nhắn.",
+            "Không cung cấp mã OTP, mật khẩu hoặc thông tin cá nhân.",
+        ],
+    },
+    RiskLevel.WARNING: {
+        "nen_lam": [
+            "Kiểm tra kỹ lịch sử shop, đánh giá và số đơn hàng đã bán.",
+            "Chỉ thanh toán qua hệ thống của nền tảng để được bảo vệ.",
+            "Hỏi thêm thông tin sản phẩm và yêu cầu ảnh thực tế trước khi đặt.",
+        ],
+        "tuyet_doi_tranh": [
+            "Không chuyển khoản trực tiếp khi chưa chắc chắn về độ uy tín.",
+            "Không bỏ qua những dấu hiệu bất thường trong cách giao tiếp.",
+        ],
+    },
+    RiskLevel.SAFE: {
+        "nen_lam": [
+            "Tiếp tục giao dịch bình thường qua nền tảng.",
+            "Luôn giữ toàn bộ giao dịch trong ứng dụng để được bảo vệ.",
+        ],
+        "tuyet_doi_tranh": [
+            "Không chuyển khoản ngoài nền tảng dù người bán có vẻ uy tín.",
+        ],
+    },
+}
+
+
+def _prob_to_severity(prob: float) -> Severity:
+    if prob >= 0.7:
+        return Severity.HIGH
+    if prob >= 0.45:
+        return Severity.MEDIUM
+    return Severity.LOW
+
+
+def _build_red_flag_details(
+    answers: dict,
     shop_profile: ShopProfile | None,
-    deposit_prob: float = 0.0,
-    urgency_prob: float = 0.0,
-    offplatform_prob: float = 0.0,
-) -> str:
-    """Tạo explanation tự nhiên dựa trên risk signals từ AI."""
-    if risk_level == RiskLevel.SAFE:
-        return "Giao dịch này có vẻ an toàn. Không phát hiện dấu hiệu lừa đảo rõ ràng."
+    raw_input: str,
+) -> list[RedFlagDetail]:
+    """Build danh sách RedFlagDetail có bằng chứng và giải thích."""
+    details: list[RedFlagDetail] = []
 
-    # Nếu có red_flags đã xác nhận → dùng chúng
-    if red_flags:
-        if risk_level == RiskLevel.DANGER:
-            if any("cọc" in f.lower() or "chuyển khoản" in f.lower() for f in red_flags):
-                base = "Đây là dấu hiệu lừa đảo rõ ràng! Người bán yêu cầu bạn chuyển tiền trước khi nhận hàng."
-            else:
-                base = "Giao dịch này có nhiều dấu hiệu đáng ngờ."
-        else:
-            base = "Shop này có một số điểm cần lưu ý." if (shop_profile and not shop_profile.scrape_failed) else "Có vài dấu hiệu cần cẩn thận trong cuộc trò chuyện này."
-        return f"{base} {' '.join(red_flags[:2])}."
+    deposit_prob = answers.get("has_deposit_request", {}).get("noul", 0)
+    urgency_prob = answers.get("has_urgency_pressure", {}).get("noul", 0)
+    offplatform_prob = answers.get("has_off_platform_push", {}).get("noul", 0)
+    impersonation_prob = answers.get("has_impersonation", {}).get("noul", 0)
+    phishing_prob = answers.get("has_phishing_link", {}).get("noul", 0)
 
-    # Không có red_flags → dùng xác suất noul thô để tạo câu cụ thể
-    hints = []
-    if deposit_prob > 0.3:
-        hints.append("có dấu hiệu yêu cầu chuyển tiền hoặc đặt cọc ngoài nền tảng")
-    if urgency_prob > 0.3:
-        hints.append("người bán tạo áp lực hoặc khan hiếm giả tạo")
-    if offplatform_prob > 0.3:
-        hints.append("cuộc trò chuyện bị đẩy ra ngoài ứng dụng")
+    if deposit_prob > 0.4:
+        details.append(RedFlagDetail(
+            tieu_chi="Yêu cầu đặt cọc / chuyển khoản trước",
+            muc_do_nghiem_trong=_prob_to_severity(deposit_prob),
+            bang_chung=_extract_evidence(raw_input, ["cọc", "chuyển khoản", "momo", "bank", "chuyển tiền", "thanh toán trước"]),
+            giai_thich="Các sàn TMĐT không yêu cầu chuyển tiền trực tiếp — mọi thanh toán phải qua hệ thống của nền tảng để được bảo vệ.",
+        ))
 
-    if hints:
-        joined = ", ".join(hints).capitalize() + "."
-        prefix = "Cảnh báo: " if risk_level == RiskLevel.DANGER else "Lưu ý: "
-        return prefix + joined
+    if urgency_prob > 0.4:
+        details.append(RedFlagDetail(
+            tieu_chi="Tạo áp lực thời gian / khan hiếm giả tạo",
+            muc_do_nghiem_trong=_prob_to_severity(urgency_prob),
+            bang_chung=_extract_evidence(raw_input, ["chỉ còn", "đang có người", "hết hàng", "nhanh lên", "giờ", "phút", "flash sale"]),
+            giai_thich="Chiến thuật tạo áp lực nhằm ngăn người mua suy nghĩ kỹ. Người bán uy tín không cần thúc ép.",
+        ))
 
-    # Fallback cuối cùng
+    if offplatform_prob > 0.4:
+        details.append(RedFlagDetail(
+            tieu_chi="Dẫn dụ giao dịch ngoài nền tảng",
+            muc_do_nghiem_trong=_prob_to_severity(offplatform_prob),
+            bang_chung=_extract_evidence(raw_input, ["zalo", "messenger", "telegram", "số điện thoại", "chat ngoài", "số tài khoản"]),
+            giai_thich="Giao dịch ngoài nền tảng khiến người mua mất hoàn toàn sự bảo vệ từ chính sách hoàn tiền của sàn.",
+        ))
+
+    if impersonation_prob > 0.4:
+        details.append(RedFlagDetail(
+            tieu_chi="Giả mạo nhân viên / thương hiệu chính thức",
+            muc_do_nghiem_trong=_prob_to_severity(impersonation_prob),
+            bang_chung=_extract_evidence(raw_input, ["shopee", "lazada", "tiktok", "nhân viên", "hỗ trợ", "cskh", "admin", "official"]),
+            giai_thich="Nhân viên sàn TMĐT không bao giờ liên hệ trực tiếp qua chat để yêu cầu hủy đơn hay chuyển khoản.",
+        ))
+
+    if phishing_prob > 0.4:
+        details.append(RedFlagDetail(
+            tieu_chi="Đường link / tên miền đáng ngờ",
+            muc_do_nghiem_trong=_prob_to_severity(phishing_prob),
+            bang_chung=_extract_evidence(raw_input, ["http", "www.", ".xyz", ".top", ".club", "bit.ly", "tinyurl", "link"]),
+            giai_thich="Tên miền giả mạo được thiết kế giống trang chính thức để đánh lừa người dùng nhập thông tin cá nhân.",
+        ))
+
+    # Shop-based flags
+    if shop_profile and not shop_profile.scrape_failed:
+        if (shop_profile.created_days_ago or 999) < 30:
+            details.append(RedFlagDetail(
+                tieu_chi="Shop mới tạo",
+                muc_do_nghiem_trong=Severity.MEDIUM,
+                bang_chung=f"Shop chỉ mới tạo {shop_profile.created_days_ago} ngày",
+                giai_thich="Shop mới thiếu lịch sử giao dịch để xác minh độ uy tín. Rủi ro cao hơn so với shop lâu năm.",
+            ))
+        if shop_profile.total_sold == 0:
+            details.append(RedFlagDetail(
+                tieu_chi="Chưa có đơn hàng nào",
+                muc_do_nghiem_trong=Severity.MEDIUM,
+                bang_chung="Tổng đơn đã bán: 0",
+                giai_thich="Shop chưa có bất kỳ giao dịch thành công nào. Không có cơ sở để đánh giá độ tin cậy.",
+            ))
+        if not shop_profile.is_verified and (shop_profile.rating_count or 0) < 10:
+            details.append(RedFlagDetail(
+                tieu_chi="Chưa xác thực, ít đánh giá",
+                muc_do_nghiem_trong=Severity.LOW,
+                bang_chung=f"Chưa xác thực · {shop_profile.rating_count or 0} đánh giá",
+                giai_thich="Shop chưa được nền tảng xác minh danh tính và có rất ít đánh giá từ người mua thực.",
+            ))
+
+    return details
+
+
+def _extract_evidence(text: str, keywords: list[str]) -> str:
+    """Tìm câu hoặc đoạn trong raw_input có chứa keyword để làm bằng chứng."""
+    text_lower = text.lower()
+    for kw in keywords:
+        idx = text_lower.find(kw.lower())
+        if idx != -1:
+            # Lấy 80 ký tự xung quanh keyword
+            start = max(0, idx - 30)
+            end = min(len(text), idx + 50)
+            snippet = text[start:end].strip()
+            # Làm sạch xuống dòng
+            snippet = " ".join(snippet.split())
+            return f'"{snippet}..."' if len(snippet) >= 10 else f'Phát hiện từ khóa: "{kw}"'
+    return "Phát hiện qua phân tích ngữ cảnh toàn bộ nội dung"
+
+
+def _detect_input_data_type(shop_profile: ShopProfile | None, raw_input: str) -> str:
+    if shop_profile:
+        platform = shop_profile.platform.lower()
+        if platform in ("shopee", "tiktok"):
+            return "LINK_SAN_TMDT"
+        if platform == "facebook":
+            return "LINK_MXH"
+    if raw_input.startswith("[Phân tích từ ảnh"):
+        return "ANH_HOI_THOAI"
+    return "DOAN_CHAT"
+
+
+def _build_detailed_analysis(
+    answers: dict,
+    risk_level: RiskLevel,
+    shop_profile: ShopProfile | None,
+    raw_input: str,
+) -> DetailedAnalysis:
+    scam_type = answers.get("scam_type", {}).get("choice", "none")
+    loai_hinh = _SCAM_TYPE_LABELS.get(scam_type, "Không xác định")
+    tam_ly = _PSYCHOLOGY_BY_SCAM.get(scam_type, [])
+
+    dau_hieu = _build_red_flag_details(answers, shop_profile, raw_input)
+
+    # Tóm tắt dựa trên risk level và scam type
     if risk_level == RiskLevel.DANGER:
-        return "Giao dịch này có nhiều dấu hiệu đáng ngờ, hãy kiểm tra kỹ trước khi thanh toán."
-    return "Có vài điểm cần lưu ý trong giao dịch này."
+        tom_tat = f"Phát hiện dấu hiệu lừa đảo rõ ràng: {loai_hinh.lower()}. Không nên tiếp tục giao dịch."
+    elif risk_level == RiskLevel.WARNING:
+        tom_tat = f"Có một số điểm bất thường cần chú ý: {loai_hinh.lower()}. Hãy kiểm tra kỹ trước khi quyết định."
+    else:
+        tom_tat = "Không phát hiện dấu hiệu lừa đảo rõ ràng. Giao dịch có vẻ bình thường."
 
+    actions = _ACTIONS_BY_RISK[risk_level]
+
+    return DetailedAnalysis(
+        loai_du_lieu=_detect_input_data_type(shop_profile, raw_input),
+        loai_hinh_nghi_ngo=loai_hinh,
+        tom_tat=tom_tat,
+        dau_hieu=dau_hieu,
+        tam_ly_thao_tung=tam_ly,
+        nen_lam=actions["nen_lam"],
+        tuyet_doi_tranh=actions["tuyet_doi_tranh"],
+    )
+
+
+# ── Score + risk builders ────────────────────────────────────────────────────
 
 def _build_recommendation(risk_level: RiskLevel) -> str:
-    """Recommendation ngắn gọn, actionable"""
     return {
         RiskLevel.SAFE: "Bạn có thể mua hàng, nhớ đặt qua nền tảng để được bảo vệ",
         RiskLevel.WARNING: "Hãy cẩn thận và kiểm tra kỹ trước khi quyết định",
@@ -189,7 +410,7 @@ def _answers_to_result(
     shop_profile: ShopProfile | None,
     raw_input: str,
 ) -> AnalysisResult:
-    # Score từ trust_score (0 = không tin tưởng, 1 = tin tưởng)
+    # Score từ trust_score
     raw_trust = answers.get("trust_score", {}).get("score", 0.5)
     score = max(0, min(100, int(raw_trust * 100)))
 
@@ -198,45 +419,40 @@ def _answers_to_result(
     risk_level_map = {"safe": RiskLevel.SAFE, "warning": RiskLevel.WARNING, "danger": RiskLevel.DANGER}
     risk_level = risk_level_map.get(risk_choice, RiskLevel.WARNING)
 
-    # ĐẢM BẢO score và risk_level LUÔN khớp nhau:
-    # - DANGER: 0-39 điểm
-    # - WARNING: 40-69 điểm  
-    # - SAFE: 70-100 điểm
-    
-    # Trường hợp 1: Score và risk_level mâu thuẫn → ƯU TIÊN SCORE (tin AI trust_score hơn)
+    # Đảm bảo score và risk_level khớp nhau
     if score >= 70:
         risk_level = RiskLevel.SAFE
     elif score <= 39:
         risk_level = RiskLevel.DANGER
     else:
-        # Score 40-69 → giữ risk_level từ AI hoặc default WARNING
-        if risk_level not in [RiskLevel.WARNING, RiskLevel.DANGER, RiskLevel.SAFE]:
+        if risk_level not in (RiskLevel.WARNING, RiskLevel.DANGER, RiskLevel.SAFE):
             risk_level = RiskLevel.WARNING
-    
-    # Trường hợp 2: Điều chỉnh score để khớp với risk_level (chỉ khi cần)
+
     if risk_level == RiskLevel.DANGER and score > 39:
         score = min(score, 39)
     elif risk_level == RiskLevel.SAFE and score < 70:
         score = max(score, 70)
     elif risk_level == RiskLevel.WARNING:
-        # Đảm bảo WARNING nằm trong 40-69
-        if score < 40:
-            score = 40
-        elif score > 69:
-            score = 69
+        score = max(40, min(69, score))
 
-    # Red flags từ noul answers — ngưỡng 0.4 để bắt được nhiều tín hiệu thật hơn
+    # Red flags (simple list — backward compat)
     deposit_prob = answers.get("has_deposit_request", {}).get("noul", 0)
     urgency_prob = answers.get("has_urgency_pressure", {}).get("noul", 0)
     offplatform_prob = answers.get("has_off_platform_push", {}).get("noul", 0)
+    impersonation_prob = answers.get("has_impersonation", {}).get("noul", 0)
+    phishing_prob = answers.get("has_phishing_link", {}).get("noul", 0)
 
-    red_flags = []
+    red_flags: list[str] = []
     if deposit_prob > 0.4:
         red_flags.append("Yêu cầu đặt cọc hoặc chuyển khoản ngoài nền tảng")
     if urgency_prob > 0.4:
         red_flags.append("Sử dụng ngôn ngữ tạo áp lực, khan hiếm giả tạo")
     if offplatform_prob > 0.4:
         red_flags.append("Đẩy người mua ra ngoài nền tảng (Zalo, Messenger...)")
+    if impersonation_prob > 0.4:
+        red_flags.append("Giả mạo nhân viên sàn hoặc thương hiệu chính thức")
+    if phishing_prob > 0.4:
+        red_flags.append("Chứa đường link hoặc tên miền đáng ngờ")
 
     if shop_profile and not shop_profile.scrape_failed:
         if (shop_profile.created_days_ago or 999) < 30:
@@ -246,22 +462,27 @@ def _answers_to_result(
         if not shop_profile.is_verified and (shop_profile.rating_count or 0) < 10:
             red_flags.append("Shop chưa xác thực và ít lượt đánh giá")
 
-    # Build natural explanation và recommendation từ AI risk signals
-    explanation = _build_explanation(
-        risk_level, red_flags, shop_profile,
-        deposit_prob=deposit_prob,
-        urgency_prob=urgency_prob,
-        offplatform_prob=offplatform_prob,
-    )
-    recommendation = _build_recommendation(risk_level)
+    # Explanation ngắn gọn cho score card
+    if risk_level == RiskLevel.SAFE:
+        explanation = "Giao dịch này có vẻ an toàn. Không phát hiện dấu hiệu lừa đảo rõ ràng."
+    elif red_flags:
+        explanation = f"Phát hiện {len(red_flags)} dấu hiệu đáng ngờ. Xem chi tiết bên dưới."
+    elif risk_level == RiskLevel.DANGER:
+        explanation = "Giao dịch này có nhiều dấu hiệu đáng ngờ, hãy kiểm tra kỹ trước khi thanh toán."
+    else:
+        explanation = "Có vài điểm cần lưu ý trong giao dịch này."
+
+    # Build detailed analysis
+    detailed = _build_detailed_analysis(answers, risk_level, shop_profile, raw_input)
 
     return AnalysisResult(
         score=score,
         risk_level=risk_level,
         red_flags=red_flags,
         explanation=explanation,
-        recommendation=recommendation,
+        recommendation=_build_recommendation(risk_level),
         shop_profile=shop_profile,
+        detailed=detailed,
     )
 
 
@@ -271,6 +492,7 @@ _FALLBACK = AnalysisResult(
     red_flags=[],
     explanation="Không thể phân tích tự động, hãy kiểm tra thủ công.",
     recommendation="Cẩn thận, hãy kiểm tra thêm",
+    detailed=None,
 )
 
 
@@ -281,8 +503,8 @@ async def analyze_with_gemini(
 ) -> AnalysisResult:
     """
     Pipeline:
-      1. Decisions API (typesafe/jev-1.14) → AI structured risk analysis
-      2. Template → natural Vietnamese explanation from AI signals
+      1. Decisions API (typesafe/jev-1.14) → structured risk signals
+      2. Template → DetailedAnalysis với bằng chứng và hành động cụ thể
     """
     try:
         state = (

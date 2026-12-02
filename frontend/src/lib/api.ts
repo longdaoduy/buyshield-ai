@@ -30,6 +30,25 @@ export interface ShopProfile {
   scrape_failed: boolean;
 }
 
+export type Severity = "THAP" | "TRUNG_BINH" | "CAO";
+
+export interface RedFlagDetail {
+  tieu_chi: string;
+  muc_do_nghiem_trong: Severity;
+  bang_chung: string;
+  giai_thich: string;
+}
+
+export interface DetailedAnalysis {
+  loai_du_lieu: string;
+  loai_hinh_nghi_ngo: string;
+  tom_tat: string;
+  dau_hieu: RedFlagDetail[];
+  tam_ly_thao_tung: string[];
+  nen_lam: string[];
+  tuyet_doi_tranh: string[];
+}
+
 export interface AnalysisResult {
   score: number;
   risk_level: RiskLevel;
@@ -37,6 +56,7 @@ export interface AnalysisResult {
   explanation: string;
   recommendation: string;
   shop_profile?: ShopProfile;
+  detailed?: DetailedAnalysis;
 }
 
 export interface AnalyzeResponse {
