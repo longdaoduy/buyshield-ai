@@ -1,152 +1,151 @@
 """
-Vision service — phân tích ảnh screenshot chat bằng pplx-decider-v1.3:free.
+Vision service — phân tích ảnh screenshot chat bằng NVIDIA Nemotron 3.5 Super VL.
 
-Dùng OpenRouter Decisions API với ảnh trong state.
-Model trả về structured answers (noul, choice, score) thay vì free-form text.
+Dùng OpenRouter API với model nvidia/nemotron-3.5-super-vl:free.
+Model vision mạnh cho OCR và phân tích nội dung chat.
 """
 import os
 import json
 import requests
 
-OPENROUTER_DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
-VISION_MODEL = "perplexity/pplx-decider-v1.3:free"
+OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
+VISION_MODEL = "nvidia/nemotron-3.5-super-vl:free"
 
-# Câu hỏi structured để phân tích ảnh screenshot chat
-IMAGE_SCAM_QUESTIONS = {
-    "is_chat_screenshot": {
-        "type": "noul",
-        "instructions": "Is this image a screenshot of a chat conversation between a buyer and a seller?",
-        "criteria": {
-            "true": "Yes, this is a chat/messaging conversation screenshot",
-            "false": "No, this is not a chat screenshot (product photo, receipt, etc.)",
-        },
-    },
-    "has_deposit_request": {
-        "type": "noul",
-        "instructions": (
-            "Does the chat in this image contain a request for deposit, advance payment, "
-            "or money transfer outside the platform? "
-            "Look for Vietnamese phrases like: đặt cọc, cọc tiền, chuyển khoản, "
-            "chuyển tiền trước, thanh toán trước."
-        ),
-        "criteria": {
-            "true": "Yes, there is a deposit or advance payment request",
-            "false": "No such request found",
-        },
-    },
-    "has_urgency_pressure": {
-        "type": "noul",
-        "instructions": (
-            "Does the seller in this chat use urgency or artificial scarcity tactics? "
-            "Look for: chỉ còn X cái, đang có người khác hỏi, "
-            "quyết định trong X phút, flash sale hết hôm nay."
-        ),
-        "criteria": {
-            "true": "Yes, urgency or scarcity tactics are used",
-            "false": "No urgency tactics detected",
-        },
-    },
-    "has_off_platform_push": {
-        "type": "noul",
-        "instructions": (
-            "Does the seller push the buyer to chat or pay outside the platform? "
-            "Look for: chat qua Zalo, nhắn Messenger, chuyển khoản thẳng, "
-            "không cần đặt qua app."
-        ),
-        "criteria": {
-            "true": "Yes, seller is pushing off-platform communication or payment",
-            "false": "No off-platform push detected",
-        },
-    },
-    "risk_category": {
-        "type": "choice",
-        "instructions": (
-            "Based on the chat visible in this image, what is the overall fraud risk level?"
-        ),
-        "criteria": {
-            "safe": "Low risk — normal conversation, no red flags",
-            "warning": "Medium risk — some suspicious signs",
-            "danger": "High risk — clear scam indicators, do not send money",
-        },
-    },
-    "trust_score": {
-        "type": "score",
-        "instructions": "Rate the seller's trustworthiness based on the chat in this image.",
-        "criteria": ["Completely untrustworthy (scam)", "Somewhat suspicious", "Trustworthy"],
-    },
+# Prompt cho NVIDIA Nemotron để phân tích ảnh chat
+VISION_PROMPT = """You are a fraud detection expert for Vietnamese e-commerce.
+
+Analyze this chat screenshot image and extract the following information in JSON format:
+
+1. is_chat_screenshot: true/false - Is this a chat conversation screenshot?
+2. chat_content: string - Full extracted text from the chat (Vietnamese language preserved)
+3. has_deposit_request: true/false - Does seller ask for deposit/advance payment outside platform?
+4. has_urgency_pressure: true/false - Does seller use urgency tactics (limited time, only 1 left, etc.)?
+5. has_off_platform_push: true/false - Does seller push to Zalo/Messenger/direct transfer?
+6. risk_level: "safe"/"warning"/"danger" - Overall fraud risk assessment
+7. trust_score: 0-100 - Seller trustworthiness score
+
+Look for Vietnamese keywords:
+- Deposit: đặt cọc, cọc tiền, chuyển khoản trước, thanh toán trước
+- Urgency: chỉ còn, đang có người khác hỏi, quyết định trong X phút, flash sale
+- Off-platform: chat qua Zalo, nhắn Messenger, chuyển thẳng, không qua app
+
+Return ONLY valid JSON, no extra text:
+```json
+{
+  "is_chat_screenshot": true,
+  "chat_content": "extracted chat text here...",
+  "has_deposit_request": false,
+  "has_urgency_pressure": false,
+  "has_off_platform_push": false,
+  "risk_level": "safe",
+  "trust_score": 85
 }
+```
+
+If not a chat screenshot, return:
+```json
+{"is_chat_screenshot": false}
+```
+"""
 
 
-def analyze_image_with_decisions(
+def analyze_image_with_nemotron(
     image_base64: str,
     mime_type: str = "image/jpeg",
 ) -> dict:
     """
-    Gọi pplx-decider với ảnh trong state.
-    Trả về answers dict từ Decisions API.
+    Gọi NVIDIA Nemotron 3.5 Super VL qua OpenRouter.
+    Trả về parsed JSON từ response.
     """
     api_key = os.environ.get("OPENROUTER_API_KEY", "")
 
-    state = [
-        "Bạn là chuyên gia chống lừa đảo thương mại điện tử tại Việt Nam. "
-        "Hãy phân tích screenshot đoạn chat mua bán dưới đây.",
+    messages = [
         {
-            "type": "image_url",
-            "image_url": {
-                "url": f"data:{mime_type};base64,{image_base64}",
-            },
-        },
+            "role": "user",
+            "content": [
+                {
+                    "type": "text",
+                    "text": VISION_PROMPT,
+                },
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": f"data:{mime_type};base64,{image_base64}",
+                    },
+                },
+            ],
+        }
     ]
 
     response = requests.post(
-        url=OPENROUTER_DECISIONS_URL,
+        url=OPENROUTER_CHAT_URL,
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "HTTP-Referer": "https://buyshield.ai",
             "X-OpenRouter-Title": "BuyShield AI",
         },
-        data=json.dumps({
+        json={
             "model": VISION_MODEL,
-            "state": state,
-            "questions": IMAGE_SCAM_QUESTIONS,
-        }),
+            "messages": messages,
+            "temperature": 0.1,
+        },
         timeout=30,
     )
     response.raise_for_status()
-    return response.json().get("answers", {})
+    
+    # Parse response
+    result = response.json()
+    content = result.get("choices", [{}])[0].get("message", {}).get("content", "{}")
+    
+    # Extract JSON from markdown code block if present
+    if "```json" in content:
+        content = content.split("```json")[1].split("```")[0].strip()
+    elif "```" in content:
+        content = content.split("```")[1].split("```")[0].strip()
+    
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        # Fallback if parsing fails
+        return {
+            "is_chat_screenshot": False,
+            "error": "Failed to parse vision model response"
+        }
 
 
 def extract_text_from_image(image_base64: str, mime_type: str = "image/jpeg") -> str:
     """
     Wrapper tương thích với code cũ.
-    Phân tích ảnh bằng Decisions API, trả về chuỗi mô tả kết quả
+    Phân tích ảnh bằng NVIDIA Nemotron, trả về chuỗi mô tả kết quả
     để đưa vào pipeline analyze_with_gemini.
     """
-    answers = analyze_image_with_decisions(image_base64, mime_type)
+    result = analyze_image_with_nemotron(image_base64, mime_type)
 
     # Nếu không phải chat screenshot
-    is_chat = answers.get("is_chat_screenshot", {}).get("noul", 0)
-    if is_chat < 0.4:
+    if not result.get("is_chat_screenshot", False):
         return "KHÔNG_PHẢI_CHAT"
 
-    # Tổng hợp answers thành text mô tả để Decisions AI phân tích tiếp
-    lines = ["[Phân tích từ ảnh screenshot chat]"]
+    # Tổng hợp kết quả thành text mô tả để Decisions AI phân tích tiếp
+    lines = ["[Phân tích từ ảnh screenshot chat - NVIDIA Nemotron 3.5 Super VL]"]
+    
+    # Add extracted chat content first
+    chat_content = result.get("chat_content", "")
+    if chat_content:
+        lines.append(f"\nNội dung chat:\n{chat_content}\n")
 
-    deposit = answers.get("has_deposit_request", {}).get("noul", 0)
-    urgency = answers.get("has_urgency_pressure", {}).get("noul", 0)
-    offplatform = answers.get("has_off_platform_push", {}).get("noul", 0)
-    risk = answers.get("risk_category", {}).get("choice", "warning")
-    trust = answers.get("trust_score", {}).get("score", 0.5)
-
-    if deposit > 0.5:
+    # Add detected red flags
+    if result.get("has_deposit_request", False):
         lines.append("- Phát hiện yêu cầu đặt cọc hoặc chuyển khoản ngoài nền tảng")
-    if urgency > 0.5:
+    if result.get("has_urgency_pressure", False):
         lines.append("- Người bán sử dụng ngôn ngữ tạo áp lực, khan hiếm giả tạo")
-    if offplatform > 0.5:
+    if result.get("has_off_platform_push", False):
         lines.append("- Người bán đẩy cuộc trò chuyện ra ngoài nền tảng (Zalo, Messenger...)")
 
-    lines.append(f"- Mức độ rủi ro tổng thể: {risk}")
-    lines.append(f"- Điểm tin cậy người bán: {int(trust * 100)}/100")
+    risk = result.get("risk_level", "warning")
+    trust = result.get("trust_score", 50)
+
+    lines.append(f"- Mức độ rủi ro từ vision model: {risk}")
+    lines.append(f"- Điểm tin cậy người bán từ vision: {trust}/100")
 
     return "\n".join(lines)

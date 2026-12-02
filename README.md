@@ -54,7 +54,7 @@ Users lack a **fast verification tool** before making payment decisions.
 |-----------|------------|
 | **Frontend** | Next.js 14, TypeScript, Tailwind CSS, shadcn/ui |
 | **Backend** | Python FastAPI, Playwright (scraping) |
-| **AI Engine** | Google Gemini 1.5 Flash + OpenRouter Decisions API |
+| **AI Engine** | NVIDIA Nemotron 3.5 Super VL (Vision) + OpenRouter Decisions API |
 | **Database** | Supabase (PostgreSQL) |
 | **Deployment** | Vercel (FE) + Railway (BE) |
 
@@ -107,10 +107,10 @@ Users lack a **fast verification tool** before making payment decisions.
 ```
 
 **Key Strengths**:
+- **NVIDIA Nemotron 3.5 Super VL**: State-of-the-art vision model for accurate Vietnamese chat OCR and fraud pattern detection in screenshots
 - **Decisions API (pplx-decider)**: Structured analysis returning clear risk signals
 - **Score Alignment Logic**: Ensures score and risk level always match (DANGER: 0-39, WARNING: 40-69, SAFE: 70-100)
 - **Multi-platform Scraping**: Real-time data extraction from Shopee, TikTok, Facebook
-- **Vision AI**: Extract text from chat screenshots for analysis
 
 ---
 
@@ -179,7 +179,6 @@ Open: [http://localhost:3000](http://localhost:3000)
 
 ### Backend `.env`:
 ```env
-GEMINI_API_KEY=<your-key-from-https://aistudio.google.com/apikey>
 OPENROUTER_API_KEY=<your-key-from-https://openrouter.ai>
 SUPABASE_URL=<your-supabase-project-url>
 SUPABASE_KEY=<your-supabase-service-key>
@@ -261,7 +260,7 @@ pytest tests/
 - **Supabase Client** (MIT) - Database client library
 
 ### AI Services (API-based):
-- **Google Gemini 1.5 Flash** - Vision AI for OCR + text understanding
+- **NVIDIA Nemotron 3.5 Super VL** (via OpenRouter) - Advanced vision model for OCR + chat screenshot analysis
 - **OpenRouter Decisions API** (pplx-decider-v1.3) - Structured reasoning engine for fraud detection
 
 ### Deployment & Infrastructure:
