@@ -5,7 +5,7 @@ Tất cả API calls đều được mock — không cần OPENROUTER_API_KEY.
 import pytest
 from unittest.mock import patch, MagicMock
 from models.schemas import InputType, RiskLevel, ShopProfile
-from services.ai.gemini import analyze_with_gemini
+from services.ai.openrouter import analyze_with_gemini
 
 
 def _mock_answers(
@@ -31,7 +31,7 @@ def _mock_answers(
 @pytest.fixture(autouse=True)
 def mock_decisions_api():
     """Mock _call_decisions_api cho tất cả test"""
-    with patch("services.ai.gemini._call_decisions_api") as mock:
+    with patch("services.ai.openrouter._call_decisions_api") as mock:
         yield mock
 
 

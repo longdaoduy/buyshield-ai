@@ -8,7 +8,7 @@ from services.detector import detect_input_type
 from services.scraper.shopee import scrape_shopee
 from services.scraper.tiktok import scrape_tiktok
 from services.scraper.facebook import scrape_facebook
-from services.ai.gemini import analyze_with_gemini
+from services.ai.openrouter import analyze_with_gemini
 from services.ai.vision import extract_text_from_image
 from services.database import save_analysis, get_history
 

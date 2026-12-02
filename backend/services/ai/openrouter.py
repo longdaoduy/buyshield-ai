@@ -2,7 +2,7 @@
 AI analysis engine — phân tích lừa đảo cọc hàng.
 
 Pipeline:
-  1. pplx-decider (Decisions API) → AI phân tích risk signals (deposit, urgency, trust score...)
+  1. nvidia/nemotron-3.5-super-vl (Decisions API) → AI phân tích risk signals (deposit, urgency, trust score...)
   2. Template engine → tạo explanation tự nhiên từ risk signals
 """
 import os
@@ -11,7 +11,7 @@ import requests
 from models.schemas import AnalysisResult, InputType, RiskLevel, ShopProfile
 
 OPENROUTER_DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
-DECISIONS_MODEL = "perplexity/pplx-decider-v1.3:free"
+DECISIONS_MODEL = "nvidia/nemotron-3.5-super-vl:free"
 
 HEADERS = {
     "Content-Type": "application/json",
