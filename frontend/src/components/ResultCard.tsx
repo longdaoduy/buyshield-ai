@@ -201,15 +201,10 @@ export function ResultCard({ data, onReanalyze, isReanalyzing = false }: ResultC
         <p className="text-sm leading-relaxed text-[hsl(var(--muted-foreground))]">
           {result.explanation}
         </p>
-      </Section>
 
-      {/* ── Red flags ────────────────────────────────────── */}
-      {result.red_flags.length > 0 && (
-        <Section
-          title={`Dấu hiệu nguy hiểm (${result.red_flags.length})`}
-          icon={<IconAlert />}
-        >
-          <ul className="space-y-2" role="list">
+        {/* Red flags ngay dưới explanation — không bao giờ bị ẩn hoàn toàn */}
+        {result.red_flags.length > 0 && (
+          <ul className="mt-3 space-y-2" role="list">
             {result.red_flags.map((flag, i) => (
               <li
                 key={i}
@@ -223,8 +218,8 @@ export function ResultCard({ data, onReanalyze, isReanalyzing = false }: ResultC
               </li>
             ))}
           </ul>
-        </Section>
-      )}
+        )}
+      </Section>
 
       {/* ── Shop profile ─────────────────────────────────── */}
       {result.shop_profile && !result.shop_profile.scrape_failed && (

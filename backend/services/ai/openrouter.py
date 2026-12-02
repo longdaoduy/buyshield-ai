@@ -132,26 +132,47 @@ def _call_decisions_api(state: list) -> dict:
 
 # ── Main pipeline ────────────────────────────────────────────────────────────
 
-def _build_explanation(risk_level: RiskLevel, red_flags: list[str], shop_profile: ShopProfile | None) -> str:
-    """Tạo explanation tự nhiên dựa trên risk signals từ AI"""
-    if risk_level == RiskLevel.DANGER:
-        if any("cọc" in flag.lower() or "chuyển khoản" in flag.lower() for flag in red_flags):
-            base = "Đây là dấu hiệu lừa đảo rõ ràng! Người bán yêu cầu bạn chuyển tiền trước khi nhận hàng."
-        else:
-            base = "Giao dịch này có nhiều dấu hiệu đáng ngờ."
-    elif risk_level == RiskLevel.WARNING:
-        if shop_profile and not shop_profile.scrape_failed:
-            base = "Shop này có một số điểm cần lưu ý."
-        else:
-            base = "Có vài dấu hiệu cần cẩn thận trong cuộc trò chuyện này."
-    else:  # SAFE
+def _build_explanation(
+    risk_level: RiskLevel,
+    red_flags: list[str],
+    shop_profile: ShopProfile | None,
+    deposit_prob: float = 0.0,
+    urgency_prob: float = 0.0,
+    offplatform_prob: float = 0.0,
+) -> str:
+    """Tạo explanation tự nhiên dựa trên risk signals từ AI."""
+    if risk_level == RiskLevel.SAFE:
         return "Giao dịch này có vẻ an toàn. Không phát hiện dấu hiệu lừa đảo rõ ràng."
-    
-    # Thêm 1-2 red flags cụ thể vào explanation
+
+    # Nếu có red_flags đã xác nhận → dùng chúng
     if red_flags:
-        top_flags = red_flags[:2]
-        return f"{base} {' '.join(top_flags)}."
-    return base
+        if risk_level == RiskLevel.DANGER:
+            if any("cọc" in f.lower() or "chuyển khoản" in f.lower() for f in red_flags):
+                base = "Đây là dấu hiệu lừa đảo rõ ràng! Người bán yêu cầu bạn chuyển tiền trước khi nhận hàng."
+            else:
+                base = "Giao dịch này có nhiều dấu hiệu đáng ngờ."
+        else:
+            base = "Shop này có một số điểm cần lưu ý." if (shop_profile and not shop_profile.scrape_failed) else "Có vài dấu hiệu cần cẩn thận trong cuộc trò chuyện này."
+        return f"{base} {' '.join(red_flags[:2])}."
+
+    # Không có red_flags → dùng xác suất noul thô để tạo câu cụ thể
+    hints = []
+    if deposit_prob > 0.3:
+        hints.append("có dấu hiệu yêu cầu chuyển tiền hoặc đặt cọc ngoài nền tảng")
+    if urgency_prob > 0.3:
+        hints.append("người bán tạo áp lực hoặc khan hiếm giả tạo")
+    if offplatform_prob > 0.3:
+        hints.append("cuộc trò chuyện bị đẩy ra ngoài ứng dụng")
+
+    if hints:
+        joined = ", ".join(hints).capitalize() + "."
+        prefix = "Cảnh báo: " if risk_level == RiskLevel.DANGER else "Lưu ý: "
+        return prefix + joined
+
+    # Fallback cuối cùng
+    if risk_level == RiskLevel.DANGER:
+        return "Giao dịch này có nhiều dấu hiệu đáng ngờ, hãy kiểm tra kỹ trước khi thanh toán."
+    return "Có vài điểm cần lưu ý trong giao dịch này."
 
 
 def _build_recommendation(risk_level: RiskLevel) -> str:
@@ -204,17 +225,17 @@ def _answers_to_result(
         elif score > 69:
             score = 69
 
-    # Red flags từ noul answers
+    # Red flags từ noul answers — ngưỡng 0.4 để bắt được nhiều tín hiệu thật hơn
     deposit_prob = answers.get("has_deposit_request", {}).get("noul", 0)
     urgency_prob = answers.get("has_urgency_pressure", {}).get("noul", 0)
     offplatform_prob = answers.get("has_off_platform_push", {}).get("noul", 0)
 
     red_flags = []
-    if deposit_prob > 0.6:
+    if deposit_prob > 0.4:
         red_flags.append("Yêu cầu đặt cọc hoặc chuyển khoản ngoài nền tảng")
-    if urgency_prob > 0.6:
+    if urgency_prob > 0.4:
         red_flags.append("Sử dụng ngôn ngữ tạo áp lực, khan hiếm giả tạo")
-    if offplatform_prob > 0.6:
+    if offplatform_prob > 0.4:
         red_flags.append("Đẩy người mua ra ngoài nền tảng (Zalo, Messenger...)")
 
     if shop_profile and not shop_profile.scrape_failed:
@@ -226,7 +247,12 @@ def _answers_to_result(
             red_flags.append("Shop chưa xác thực và ít lượt đánh giá")
 
     # Build natural explanation và recommendation từ AI risk signals
-    explanation = _build_explanation(risk_level, red_flags, shop_profile)
+    explanation = _build_explanation(
+        risk_level, red_flags, shop_profile,
+        deposit_prob=deposit_prob,
+        urgency_prob=urgency_prob,
+        offplatform_prob=offplatform_prob,
+    )
     recommendation = _build_recommendation(risk_level)
 
     return AnalysisResult(

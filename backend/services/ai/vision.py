@@ -134,13 +134,13 @@ def extract_text_from_image(image_base64: str, mime_type: str = "image/jpeg") ->
     if chat_content:
         lines.append(f"\nNội dung chat:\n{chat_content}\n")
 
-    # Add detected red flags
+    # Add detected red flags — dùng câu khẳng định mạnh để Decisions API nhận tín hiệu rõ
     if result.get("has_deposit_request", False):
-        lines.append("- Phát hiện yêu cầu đặt cọc hoặc chuyển khoản ngoài nền tảng")
+        lines.append("- CẢNH BÁO: Người bán YÊU CẦU ĐẶT CỌC hoặc CHUYỂN KHOẢN trước khi giao hàng, ngoài nền tảng.")
     if result.get("has_urgency_pressure", False):
-        lines.append("- Người bán sử dụng ngôn ngữ tạo áp lực, khan hiếm giả tạo")
+        lines.append("- CẢNH BÁO: Người bán SỬ DỤNG ÁP LỰC thời gian, khan hiếm giả tạo để thúc ép người mua quyết định ngay.")
     if result.get("has_off_platform_push", False):
-        lines.append("- Người bán đẩy cuộc trò chuyện ra ngoài nền tảng (Zalo, Messenger...)")
+        lines.append("- CẢNH BÁO: Người bán ĐẨY CUỘC TRÒ CHUYỆN ra ngoài nền tảng (Zalo, Messenger, chuyển khoản thẳng).")
 
     risk = result.get("risk_level", "warning")
     trust = result.get("trust_score", 50)
